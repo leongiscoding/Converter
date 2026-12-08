@@ -82,7 +82,7 @@ struct SettingsView: View {
 
             Section("Documents and PDFs") {
                 Picker("Paper size", selection: $paperSize) {
-                    Text("Automatic").tag(PaperSize.automatic)
+                    Text("Automatic (the document's own)").tag(PaperSize.automatic)
                     Text("A4").tag(PaperSize.a4)
                     Text("US Letter").tag(PaperSize.letter)
                 }

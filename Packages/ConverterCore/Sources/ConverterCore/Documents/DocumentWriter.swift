@@ -2,11 +2,9 @@ import AppKit
 
 /// Writes styled text to document files and to paged PDFs.
 enum DocumentWriter {
-    /// The space left blank around the text on each PDF page: one inch.
-    static let pageMargin: CGFloat = 72
-
-    /// Writes `text` as `kind` at `url`.
-    static func write(_ text: NSAttributedString, as kind: DocumentKind, to url: URL) throws {
+    /// Writes `text` as `kind` at `url`. A document's own `page` settings are carried over to
+    /// formats that keep them (Word and RTF).
+    static func write(_ text: NSAttributedString, as kind: DocumentKind, page: PageSetup? = nil, to url: URL) throws {
         let data: Data
         if kind.documentType == .plain {
             data = Data(text.string.utf8)  // Plain text is always written as UTF-8.
@@ -14,6 +12,13 @@ enum DocumentWriter {
             var attributes: [NSAttributedString.DocumentAttributeKey: Any] = [.documentType: kind.documentType]
             if kind.documentType == .html {
                 attributes[.characterEncoding] = String.Encoding.utf8.rawValue
+            }
+            if let page {
+                attributes[.paperSize] = NSValue(size: page.paper)
+                attributes[.topMargin] = page.top
+                attributes[.leftMargin] = page.left
+                attributes[.bottomMargin] = page.bottom
+                attributes[.rightMargin] = page.right
             }
             do {
                 data = try text.data(from: NSRange(location: 0, length: text.length), documentAttributes: attributes)
@@ -24,17 +29,19 @@ enum DocumentWriter {
         try data.write(to: url)
     }
 
-    /// Lays `text` out on pages of `pageSize` and writes them as a PDF at `url`.
+    /// Lays `text` out on pages of `page`'s size, inside its margins, and writes them as a PDF at
+    /// `url`.
     ///
     /// The text system fills one page-sized box after another until all the text has a place,
     /// and each box is drawn onto its own PDF page.
     static func writePDF(
-        _ text: NSAttributedString, pageSize: CGSize, to url: URL, progress: ProgressHandler
+        _ text: NSAttributedString, page: PageSetup, to url: URL, progress: ProgressHandler
     ) throws {
         let storage = NSTextStorage(attributedString: text)
         let layout = NSLayoutManager()
         storage.addLayoutManager(layout)
-        let textSize = CGSize(width: pageSize.width - 2 * pageMargin, height: pageSize.height - 2 * pageMargin)
+        let pageSize = page.paper
+        let textSize = page.textSize
 
         var mediaBox = CGRect(origin: .zero, size: pageSize)
         guard let context = CGContext(url as CFURL, mediaBox: &mediaBox, nil) else {
@@ -62,7 +69,8 @@ enum DocumentWriter {
             context.translateBy(x: 0, y: pageSize.height)
             context.scaleBy(x: 1, y: -1)
             NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-            let origin = CGPoint(x: pageMargin, y: pageMargin)
+            // Measured from the top-left, because the page is drawn top-down.
+            let origin = CGPoint(x: page.left, y: page.top)
             layout.drawBackground(forGlyphRange: glyphs, at: origin)
             layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
             context.restoreGState()

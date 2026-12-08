@@ -25,7 +25,7 @@ enum DocumentFixtures {
 
     /// Writes the sample as `fileName`, in the format its extension names.
     @discardableResult
-    static func writeSample(named fileName: String, in folder: URL) throws -> URL {
+    static func writeSample(named fileName: String, in folder: URL, page: PageSetup? = nil) throws -> URL {
         let url = folder.appending(path: fileName)
         let sample = sample()
         let documentType: NSAttributedString.DocumentType
@@ -41,6 +41,13 @@ enum DocumentFixtures {
         default: throw FixtureError("No sample for .\(url.pathExtension)")
         }
         var attributes: [NSAttributedString.DocumentAttributeKey: Any] = [.documentType: documentType]
+        if let page {
+            attributes[.paperSize] = NSValue(size: page.paper)
+            attributes[.topMargin] = page.top
+            attributes[.leftMargin] = page.left
+            attributes[.bottomMargin] = page.bottom
+            attributes[.rightMargin] = page.right
+        }
         if documentType == .html {
             attributes[.characterEncoding] = String.Encoding.utf8.rawValue
         }
@@ -53,7 +60,7 @@ enum DocumentFixtures {
     static func read(_ url: URL) async throws -> NSAttributedString {
         let input = try InputFile(url: url)
         let kind = try #require(DocumentKind.reading(input.contentType))
-        return try await DocumentReader.read(input, as: kind)
+        return try await DocumentReader.read(input, as: kind).text
     }
 
     /// `text` with every run of spaces and line breaks squeezed to one space.

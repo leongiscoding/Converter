@@ -28,16 +28,17 @@ public struct DocumentConverter: Converter {
             throw ConversionError.unsupportedConversion(
                 fileName: input.url.lastPathComponent, format: format.displayName)
         }
-        let text = try await DocumentReader.read(input, as: source)
+        let content = try await DocumentReader.read(input, as: source)
+        let text = content.text
         try Task.checkCancellation()
         progress(0.3)
 
         if format == DocumentFormats.pdf {
             try DocumentWriter.writePDF(
-                text, pageSize: options.paperSize.size, to: destination,
+                text, page: PageSetup.layout(document: content.page, setting: options.paperSize), to: destination,
                 progress: { progress(0.3 + 0.7 * $0) })
         } else if let target = DocumentKind.writing(format) {
-            try DocumentWriter.write(text, as: target, to: destination)
+            try DocumentWriter.write(text, as: target, page: content.page, to: destination)
         } else {
             throw ConversionError.unsupportedConversion(
                 fileName: input.url.lastPathComponent, format: format.displayName)

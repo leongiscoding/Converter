@@ -171,6 +171,12 @@ sanitizer embeds them as `data:` images (real image files up to 25 MB only).
 **Tests:** round trips keep text and basic styling; multi-page PDF output; password-protected
 and empty PDFs fail with a clear message; an HTML file with a remote image makes no request.
 
+**Later fix (2026-12-08):** Word and RTF files keep their own paper size and margins, and PDFs
+made from them now follow them, instead of the app's paper with fixed 1-inch margins. With the
+paper size setting on Automatic the document's page wins; choosing A4 or Letter forces that paper
+but keeps the document's margins. The settings also carry over to Word and RTF output. ODT and
+DOC report no page settings through Apple's text system, so they still use the setting.
+
 **Status:** done on 2026-12-08. All 35 document pairs and all 5 PDF outputs pass; see
 [docs/reports/document-matrix.md](docs/reports/document-matrix.md).
 

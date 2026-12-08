@@ -10,20 +10,30 @@ struct ConversionOptionsTests {
         #expect(options.videoCodec == .h264)
         #expect(options.audioBitRate == 256_000)
         #expect(options.keepMetadata)
+        #expect(options.paperSize == .automatic)
+        #expect(options.pageResolution == 150)
+    }
+
+    @Test func choosesAPaperSizeForAutomatic() {
+        let size = PaperSize.automatic.size
+        #expect(size == PaperSize.a4.size || size == PaperSize.letter.size)
     }
 
     @Test func keepsValuesInsideTheirRangesWhenCreated() {
-        let options = ConversionOptions(imageQuality: 5, audioBitRate: 1)
+        let options = ConversionOptions(imageQuality: 5, audioBitRate: 1, pageResolution: 10_000)
         #expect(options.imageQuality == 1)
         #expect(options.audioBitRate == 64_000)
+        #expect(options.pageResolution == 600)
     }
 
     @Test func keepsValuesInsideTheirRangesWhenChanged() {
         var options = ConversionOptions()
         options.imageQuality = -1
         options.audioBitRate = 1_000_000
+        options.pageResolution = 1
         #expect(options.imageQuality == 0.1)
         #expect(options.audioBitRate == 320_000)
+        #expect(options.pageResolution == 72)
     }
 }
 

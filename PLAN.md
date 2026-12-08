@@ -41,7 +41,7 @@ A convert-only file converter for macOS, written from scratch in Swift.
 | Audio from video | MP4, MOV, M4V | M4A, WAV, AIFF, FLAC |
 | Audio | M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 (read only) | M4A (AAC), M4A (lossless), WAV, AIFF, FLAC, CAF |
 | Documents | TXT, RTF, HTML, DOCX, DOC, ODT | TXT, RTF, HTML, DOCX, ODT, PDF |
-| PDFs | PDF | TXT, and PNG, JPEG, HEIC or TIFF per page |
+| PDFs | PDF | TXT, and PNG, JPEG, HEIC or TIFF per page (a folder of pages for PDFs over one page) |
 
 The exact list is confirmed at run time: the app asks macOS which formats it can
 write and only offers those.
@@ -143,15 +143,28 @@ transparency; metadata kept and dropped; 16-bit and wide-colour sources; corrupt
 - Read and write TXT, RTF, HTML, DOCX and ODT through `NSAttributedString`. Read DOC.
 - Document to PDF by laying the text out onto paged PDF contexts (A4 or Letter by locale).
 - PDF to text with PDFKit.
-- PDF to images: one file per page, named `report (page 1).png`, at a chosen resolution.
+- PDF to images at a chosen resolution (150 dpi by default). A one-page PDF gives one image
+  next to it. A longer one gives one folder, `report (pages)`, holding `page 1.png`,
+  `page 2.png` and so on. This replaced "one file per page next to the original": a folder
+  moves into place in one step, so pages can't be left half-copied, and a 300-page PDF doesn't
+  flood the folder.
 - Text encodings: detect UTF-8, UTF-16 and common legacy encodings.
 
 **Risk to handle here:** importing HTML through `NSAttributedString` uses WebKit, must run on
 the main thread, and can try to load remote images. The importer must block remote loads to
 keep rule 3.
 
+How it was handled: `HTMLSanitizer` parses each page and removes scripts, frames, remote
+images, stylesheets, fonts and CSS `url(…)` before import. On macOS 26 the importer turned out
+not to fetch remote images even without cleaning, so the cleaning is a safeguard for other
+versions, tested on its own output. The importer also ignores pictures next to the page, so the
+sanitizer embeds them as `data:` images (real image files up to 25 MB only).
+
 **Tests:** round trips keep text and basic styling; multi-page PDF output; password-protected
 and empty PDFs fail with a clear message; an HTML file with a remote image makes no request.
+
+**Status:** done on 2026-12-08. All 35 document pairs and all 5 PDF outputs pass; see
+[docs/reports/document-matrix.md](docs/reports/document-matrix.md).
 
 ### Phase 4: Audio
 
@@ -190,9 +203,13 @@ rotated clip stays upright; clip without audio; cancel mid-way leaves nothing be
 - Target format menu showing only formats valid for all selected files, grouped by family.
 - Convert button, with per-file progress, cancel, and a success or error state per row.
 - "Show in Finder" for finished files.
-- Settings window: image quality, video codec, audio bit rate, keep metadata.
+- Settings window: image quality, video codec, audio bit rate, keep metadata, paper size, page
+  image resolution.
 - Mixed selections (for example a photo and a video) are handled per family, or the user is
   told why no common format exists.
+- Layout notice: when a Word (DOCX, DOC) or OpenDocument file is selected, show a short note
+  such as "Complex layouts like columns, headers and footnotes may be simplified." The loss is
+  silent otherwise, because the conversion itself succeeds (decision 6).
 - Light and dark mode, keyboard navigation, VoiceOver labels.
 
 **Tests:** view-model tests for format choice, queue state and error display.
@@ -288,11 +305,18 @@ Agreed on 2026-12-08.
 | 3 | **Minimum macOS version.** | macOS 14, which keeps the SwiftUI code simpler. |
 | 4 | **App name.** | "Converter" as the working name. The final name is chosen in Phase 9. |
 | 5 | **Convert wheel.** | Added on 2026-12-08: a single Convert ring opened by tapping a key during a file drag, like Swivel's. The app therefore also runs in the menu bar. |
+| 6 | **Complex Word layouts.** | Agreed on 2026-12-08: accept the text system's limits rather than bundle an office suite, and show a layout notice for Word and OpenDocument files (Phase 6). |
 
 ## 7. Known limits
 
 - No MP3, WebP, WebM or MKV output without adding a third-party encoder.
-- Complex Word layouts (tables, columns, embedded objects) lose fidelity; this is a limit of
-  Apple's text system.
+- Complex Word and OpenDocument layouts lose fidelity; this is a limit of Apple's text system.
+  The words, fonts, styles, lists, simple tables and inline pictures usually survive. Headers
+  and footers, page numbers, footnotes, columns, text boxes, floating pictures, complex tables,
+  charts, equations, comments and tracked changes are often lost or simplified (general
+  behaviour of the text system, not yet tested feature by feature here). Avoiding it would need
+  an office suite's layout engine, which breaks rule 4. The app shows a notice instead (Phase 6).
+- Plain RTF can't hold pictures, so they are dropped when converting to RTF.
+- Scanned PDFs have no text to copy; reading text from images is out of scope.
 - SVG input is not planned. macOS has no public API for rendering it reliably.
 - DRM-protected media cannot be converted.

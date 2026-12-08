@@ -65,6 +65,40 @@ struct JobRunnerTests {
         }
     }
 
+    @Test func movesAFolderOfResultsIntoPlaceInOneStep() async throws {
+        try await withTemporaryFolder { folder in
+            let original = try makeFile("v1.2 notes.txt", in: folder)
+            let converter = TestConverter { input, destination, _ in
+                let pages = destination.deletingLastPathComponent().appending(path: "\(input.baseName) (pages)")
+                try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: false)
+                try makeFile("page 1.out", in: pages)
+                try makeFile("page 2.out", in: pages)
+            }
+            try FileManager.default.createDirectory(
+                at: folder.appending(path: "v1.2 notes (pages)"), withIntermediateDirectories: false)
+
+            let result = try await runner(converter).run(InputFile(url: original), to: .testOut)
+
+            // The folder keeps its whole name: ".2 notes (pages)" isn't an extension.
+            #expect(result.lastPathComponent == "v1.2 notes (pages) 2")
+            #expect(try fileNames(in: result) == ["page 1.out", "page 2.out"])
+        }
+    }
+
+    @Test func failsWhenTheConverterLeavesMoreThanOneItem() async throws {
+        try await withTemporaryFolder { folder in
+            let original = try makeFile("notes.txt", in: folder)
+            let converter = TestConverter { _, destination, _ in
+                try makeFile(destination.lastPathComponent, in: destination.deletingLastPathComponent())
+                try makeFile("stray.out", in: destination.deletingLastPathComponent())
+            }
+            await #expect(throws: ConversionError.encoderFailed("The converter produced more than one item.")) {
+                try await runner(converter).run(InputFile(url: original), to: .testOut)
+            }
+            #expect(try fileNames(in: folder) == ["notes.txt"])
+        }
+    }
+
     // MARK: - Failures leave nothing behind
 
     @Test func leavesNothingBehindWhenTheConverterFails() async throws {

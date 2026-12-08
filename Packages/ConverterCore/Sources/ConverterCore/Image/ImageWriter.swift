@@ -11,9 +11,17 @@ enum ImageWriter {
     ) throws {
         let index = file.primaryIndex
         let image = try file.uprightImage(at: index, opaque: !target.supportsTransparency)
-        let destinationFile = try create(destination, type: target.type, frames: 1)
+        let properties = metadata(from: file.properties(at: index), keep: options.keepMetadata)
+        try write(image, as: target, options: options, properties: properties, to: destination)
+    }
 
-        var properties = metadata(from: file.properties(at: index), keep: options.keepMetadata)
+    /// Writes `image` to `destination` in the format of `target`, with `properties` as its details.
+    static func write(
+        _ image: CGImage, as target: ImageTarget, options: ConversionOptions, properties: [CFString: Any],
+        to destination: URL
+    ) throws {
+        let destinationFile = try create(destination, type: target.type, frames: 1)
+        var properties = properties
         if target.isLossy {
             properties[kCGImageDestinationLossyCompressionQuality] = options.imageQuality
         }

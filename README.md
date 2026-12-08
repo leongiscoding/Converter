@@ -8,7 +8,7 @@ converted copy next to the original.
 - No network code. Files never leave the Mac.
 - Never overwrites or changes the original file.
 
-Status: in development, Phase 2 of 9 done (images). See [PLAN.md](PLAN.md) for the
+Status: in development, Phase 3 of 9 done (documents and PDFs). See [PLAN.md](PLAN.md) for the
 phase-by-phase build plan, and [docs/reports](docs/reports) for which conversions are tested.
 
 ## Requirements

@@ -6,7 +6,9 @@ agreed decisions. Read it before starting work, and keep it current when a decis
 
 ## Layout
 
-- `Packages/ConverterCore/`: the engine, a Swift package with no UI and no network code.
+- `Packages/ConverterCore/`: the engine, a Swift package with no UI and no network code. It
+  imports AppKit only for Apple's text system (documents). HTML import must run on the main
+  actor, and every HTML page goes through `HTMLSanitizer` first.
 - `App/`, `AppTests/`: the SwiftUI app and its tests.
 - `project.yml`: the source of truth for the Xcode project. `Converter.xcodeproj` is generated
   from it by XcodeGen and is not committed. Change settings here, never in Xcode's interface.

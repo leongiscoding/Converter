@@ -99,12 +99,32 @@ public struct JobRunner: Sendable {
             throw ConversionError.encoderFailed(error.localizedDescription)
         }
 
-        guard FileManager.default.fileExists(atPath: staged.path(percentEncoded: false)) else {
-            throw ConversionError.encoderFailed("No file was produced.")
-        }
-        let result = try place(staged, in: folder, base: baseName, fileExtension: fileExtension)
+        let produced = try producedItem(in: staging)
+        let result = try place(produced.url, in: folder, base: produced.base, fileExtension: produced.fileExtension)
         reporter.report(1)
         return result
+    }
+
+    /// The one file or folder the converter left in `staging`, with its name split for numbering.
+    ///
+    /// Usually that's the file at the suggested destination. A converter that makes several
+    /// files, such as one image per PDF page, puts them in one folder instead, so the whole
+    /// result still moves into place in a single step.
+    private func producedItem(in staging: URL) throws -> (url: URL, base: String, fileExtension: String) {
+        let items =
+            (try? FileManager.default.contentsOfDirectory(
+                at: staging, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        guard let item = items.first else {
+            throw ConversionError.encoderFailed("No file was produced.")
+        }
+        guard items.count == 1 else {
+            throw ConversionError.encoderFailed("The converter produced more than one item.")
+        }
+        if (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            // A folder keeps its whole name: "v1.2 notes (pages)" has no extension.
+            return (item, item.lastPathComponent, "")
+        }
+        return (item, item.deletingPathExtension().lastPathComponent, item.pathExtension)
     }
 
     /// A new empty folder on the same disk as `folder`, so the finished result can be moved

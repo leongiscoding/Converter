@@ -13,9 +13,12 @@ public protocol Converter: Sendable {
 
     /// Converts `input` to `format` and writes the result at `destination`.
     ///
-    /// `destination` is inside a private staging folder and doesn't exist yet. Report progress
-    /// through `progress` when it's known, and stop with `CancellationError` when the task is
-    /// cancelled.
+    /// `destination` is inside a private staging folder and doesn't exist yet. Write exactly one
+    /// item into that folder: normally the file at `destination`. A conversion that makes several
+    /// files writes one folder next to `destination` holding them all.
+    ///
+    /// Report progress through `progress` when it's known, and stop with `CancellationError`
+    /// when the task is cancelled.
     func convert(
         _ input: InputFile,
         to format: OutputFormat,

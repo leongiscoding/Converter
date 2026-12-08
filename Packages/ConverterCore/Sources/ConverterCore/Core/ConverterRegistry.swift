@@ -54,7 +54,7 @@ public struct ConverterRegistry: Sendable {
 extension ConverterRegistry {
     /// Every converter the app ships with.
     public static let standard = ConverterRegistry(
-        [ImageConverter(), DocumentConverter(), PDFConverter()],
+        [ImageConverter(), DocumentConverter(), PDFConverter(), AudioConverter()],
         combiners: [ImagePDFCombiner()]
     )
 }

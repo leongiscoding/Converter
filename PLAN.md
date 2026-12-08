@@ -39,7 +39,7 @@ A convert-only file converter for macOS, written from scratch in Swift.
 | Images | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, WebP | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, PDF, one PDF from several images |
 | Video | MP4, MOV, M4V | MP4 (H.264), MP4 (HEVC), MOV, M4V, GIF, still frame (JPEG or PNG) |
 | Audio from video | MP4, MOV, M4V | M4A, WAV, AIFF, FLAC |
-| Audio | M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 (read only) | M4A (AAC), M4A (lossless), WAV, AIFF, FLAC, CAF |
+| Audio | M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 (read only) | M4A (AAC), M4A (lossless), WAV, AIFF, FLAC, CAF; tags kept in M4A and CAF |
 | Documents | TXT, RTF, HTML, DOCX, DOC, ODT | TXT, RTF, HTML, DOCX, ODT, PDF |
 | PDFs | PDF | TXT, and PNG, JPEG, HEIC or TIFF per page (a folder of pages for PDFs over one page) |
 
@@ -177,6 +177,22 @@ and empty PDFs fail with a clear message; an HTML file with a remote image makes
 
 **Tests:** matrix over every pair with tones generated in code; duration within tolerance;
 24-bit stays 24-bit; mono and stereo; cancel mid-way leaves nothing behind.
+
+**Status:** done on 2026-12-08. All 40 audio pairs pass; see
+[docs/reports/audio-matrix.md](docs/reports/audio-matrix.md). Findings:
+
+- Built on Core Audio's `ExtAudioFile`, which decodes, converts the sample rate and encodes in
+  one place.
+- Tags: Core Audio can write title, artist and album only into M4A and CAF. WAV, AIFF and FLAC
+  results have none.
+- AAC tops out at 48 kHz, so higher sample rates are converted down for AAC only.
+- Lossy sources (AAC, MP3) become 16-bit when written uncompressed or lossless.
+- 5.1 surround (and other layouts over two channels) is supported. AAC needs its own channel
+  order, so Core Audio reorders the channels; that the result plays in the right speakers is
+  not checked by the tests, which put the same tone in every channel. AAC also keeps the
+  subwoofer channel to bass only, as the format requires.
+- ADTS `.aac` files don't record the encoder's start delay, so they convert with about 0.07 s of
+  extra silence.
 
 ### Phase 5: Video
 

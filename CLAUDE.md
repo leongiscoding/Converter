@@ -1,0 +1,54 @@
+# Converter
+
+A convert-only file converter for macOS, written from scratch in Swift and SwiftUI.
+[PLAN.md](PLAN.md) holds the scope, the format matrix, the architecture, the phases and the
+agreed decisions. Read it before starting work, and keep it current when a decision changes.
+
+## Layout
+
+- `Packages/ConverterCore/`: the engine, a Swift package with no UI and no network code.
+- `App/`, `AppTests/`: the SwiftUI app and its tests.
+- `project.yml`: the source of truth for the Xcode project. `Converter.xcodeproj` is generated
+  from it by XcodeGen and is not committed. Change settings here, never in Xcode's interface.
+
+## Commands
+
+The Makefile points `DEVELOPER_DIR` at `/Applications/Xcode.app`, because the system default
+is the Command Line Tools. Always build through `make`, or set `DEVELOPER_DIR` the same way.
+
+| Command | Purpose |
+|---|---|
+| `make core-test` | Build and test the engine (fast; use while working on the engine). |
+| `make app-test` | Regenerate the project, build and test the app. |
+| `make test` | Both test suites. Building is also the type check. |
+| `make lint` | Check formatting and style against `.swift-format`. Changes nothing. |
+| `make format` | Rewrite Swift files to match `.swift-format`. |
+| `make check` | `lint` then `test`: everything that must pass. |
+| `make run` | Build and launch the app. |
+| `make clean` | Delete build output and the generated project. |
+
+Lint: `make lint`. Type check: `make test` (compiler warnings are errors in both the engine and
+the app).
+
+## Rules
+
+### At the end of every phase
+
+Before reporting a phase from PLAN.md as complete, always:
+
+1. Run `make format`, then `make check`.
+2. Fix every lint failure, compiler warning and test failure. Do not disable a lint rule,
+   silence a warning or skip a test to get a pass; if a rule seems wrong, ask first.
+3. Report the results of `make lint` and `make test` (pass or fail, and test counts) in the
+   phase report.
+
+Also run `make check` before every commit.
+
+### Always
+
+- The rules in PLAN.md section 1 hold everywhere: never change or overwrite the original file,
+  never overwrite an existing file, no network code, no third-party libraries or bundled
+  binaries, and no partial files left after a failure or cancel.
+- New Swift files go under a folder already listed in `project.yml` or `Package.swift`. Run
+  `make project` after adding app files so Xcode sees them.
+- Every converter gets tests that use files generated in code, not committed sample files.

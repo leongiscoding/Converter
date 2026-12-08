@@ -8,6 +8,10 @@ A convert-only file converter for macOS, written from scratch in Swift.
 
 - Convert images, video, audio, documents and PDFs between formats.
 - One window: drop files, pick a target format, press Convert.
+- **The convert wheel:** while dragging files anywhere (Finder, the desktop), tap a key and a
+  ring of target formats opens at the pointer; dropping on a slice converts. Convert only, with
+  one ring (see Phase 7).
+- A menu bar item, so the app can run in the background for the wheel.
 - Batch conversion with per-file progress, cancel and error messages.
 - A few quality settings (image quality, video codec, audio bit rate).
 
@@ -15,7 +19,8 @@ A convert-only file converter for macOS, written from scratch in Swift.
 
 - Editing tools: crop, resize, rotate, compress, remove background, remove metadata, OCR.
 - File actions: share, move, shelf, copy path.
-- Radial menu, menu bar item, Finder Quick Action, Services, Shortcuts, command line.
+- Extra wheel rings for tools and actions (Swivel's Tools and Actions rings).
+- Finder Quick Action, Services, Shortcuts, command line.
 - Archives (ZIP, TAR, 7Z). They are packing, not converting, and carry the most security risk.
 - Formats Apple does not encode: writing WebP, JPEG XL, MP3, Ogg, WebM, MKV.
 
@@ -189,7 +194,47 @@ rotated clip stays upright; clip without audio; cancel mid-way leaves nothing be
 
 **Done when:** a mixed batch of twenty files converts with correct progress and results.
 
-### Phase 7: Hardening
+### Phase 7: The convert wheel
+
+**Goal:** drag files anywhere, tap a key, drop on a format.
+
+Swivel is the reference for how this should feel. It is written from scratch here; no Swivel
+code is copied.
+
+- **Background app:** a menu bar item (Open Window, Settings, Quit) and an option to launch at
+  login, because the wheel only works while the app is running.
+- **Drag detection without special permissions:** notice a file drag by watching the system drag
+  pasteboard change, and read the modifier keys with `NSEvent.modifierFlags`. This needs no
+  Accessibility or Input Monitoring permission. A global mouse-down monitor (which also needs no
+  permission) marks the start of each drag.
+- **Trigger:** tapping the chosen key (Shift by default, changeable in Settings) during a file
+  drag opens the wheel. A key already held when the drag started does not count, so ordinary
+  Shift-drags behave as before.
+- **The wheel:** a borderless floating panel centred on the pointer that accepts drops, showing
+  the target formats valid for the dragged files as slices. Favourite formats go on the main
+  ring; the rest sit under a **More ›** slice that opens a second ring after a short rest.
+- **Drop behaviour:** dropping on a slice converts through the same job runner as the window;
+  dropping in the centre, pressing Escape or moving far away cancels. The centre shows the
+  output name for the slice under the pointer.
+- **Progress:** conversions started from the wheel show in the menu bar item and the window's job
+  list, with a notification on failure.
+- **Mixed drags:** only formats valid for every dragged file are shown; if there are none, the
+  centre says why.
+- **Look:** system material background, works in light and dark mode, slices large enough to hit
+  reliably, VoiceOver labels.
+
+**Tests:** slice geometry and hit-testing, the key-tap rules (held vs tapped), format
+selection for mixed drags, the More ring, cancel paths. Snapshot tests of the wheel in light
+and dark mode.
+
+**Risks:** detecting drags from the outside relies on system behaviour that is not a documented
+contract and may change between macOS versions. The menu bar drop target and the window remain
+as fallbacks if it breaks.
+
+**Done when:** dragging a HEIC photo from Finder, tapping Shift and dropping on JPEG saves the
+JPEG next to the original, and a plain Shift-drag in Finder is unaffected.
+
+### Phase 8: Hardening
 
 **Goal:** it behaves well on bad input and large files.
 
@@ -203,7 +248,7 @@ rotated clip stays upright; clip without audio; cancel mid-way leaves nothing be
 **Done when:** every case above produces a correct result or a clear error, and never a crash
 or a partial file.
 
-### Phase 8: Packaging
+### Phase 9: Packaging
 
 **Goal:** an app you can keep in `/Applications`.
 
@@ -217,13 +262,15 @@ or a partial file.
 
 ```
 Phase 0 → Phase 1 → Phase 2 ─┐
-                    Phase 3 ─┼→ Phase 6 → Phase 7 → Phase 8
+                    Phase 3 ─┼→ Phase 6 → Phase 7 → Phase 8 → Phase 9
                     Phase 4 → Phase 5 ─┘
 ```
 
 - Phases 2, 3 and 4 are independent once Phase 1 is done.
 - Phase 5 reuses Phase 4 for audio extraction.
 - Phase 6 can begin after Phase 2, with more formats appearing as later phases land.
+- Phase 7 (the wheel) needs Phase 6's job runner wiring and settings, and can begin as soon as
+  images work.
 
 ## 6. Decisions
 
@@ -234,7 +281,8 @@ Agreed on 2026-12-08.
 | 1 | **Where results are saved.** | Next to the original. The app is unsandboxed with hardened runtime, because a sandboxed app can only save to a folder the user picks. |
 | 2 | **How the Xcode project is created.** | XcodeGen, a build-time tool installed with Homebrew and not shipped in the app, so the project is a small readable text file. |
 | 3 | **Minimum macOS version.** | macOS 14, which keeps the SwiftUI code simpler. |
-| 4 | **App name.** | "Converter" as the working name. The final name is chosen in Phase 8. |
+| 4 | **App name.** | "Converter" as the working name. The final name is chosen in Phase 9. |
+| 5 | **Convert wheel.** | Added on 2026-12-08: a single Convert ring opened by tapping a key during a file drag, like Swivel's. The app therefore also runs in the menu bar. |
 
 ## 7. Known limits
 

@@ -1,0 +1,58 @@
+# The Xcode project is generated from this file: run `make project`.
+name: Converter
+options:
+  bundleIdPrefix: local.converter
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Compiler warnings fail the build.
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    # Signed to run on this Mac only. Phase 9 covers signing for distribution.
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+packages:
+  ConverterCore:
+    path: Packages/ConverterCore
+targets:
+  Converter:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: ConverterCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.converter.app
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        ENABLE_HARDENED_RUNTIME: YES
+        # Not sandboxed, so results can be saved next to the original (PLAN.md, decision 1).
+        ENABLE_APP_SANDBOX: NO
+  ConverterTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppTests]
+    dependencies:
+      - target: Converter
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.converter.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Converter:
+    build:
+      targets:
+        Converter: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ConverterTests

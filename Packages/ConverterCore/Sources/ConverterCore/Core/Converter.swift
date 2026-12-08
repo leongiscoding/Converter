@@ -24,3 +24,21 @@ public protocol Converter: Sendable {
         progress: @escaping ProgressHandler
     ) async throws
 }
+
+/// Something that turns several files into one, such as images into a single PDF.
+///
+/// The same rules apply as for `Converter`: write only at `destination` and let `JobRunner` do
+/// the rest.
+public protocol CombiningConverter: Sendable {
+    /// The formats this converter can make from all of `inputs` together. Empty if it can't.
+    func combinedFormats(for inputs: [InputFile]) -> [OutputFormat]
+
+    /// Combines `inputs`, in order, into one file of `format` at `destination`.
+    func combine(
+        _ inputs: [InputFile],
+        to format: OutputFormat,
+        options: ConversionOptions,
+        destination: URL,
+        progress: @escaping ProgressHandler
+    ) async throws
+}

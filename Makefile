@@ -19,7 +19,7 @@ SWIFT_FILES := App AppTests $(CORE)/Package.swift $(CORE)/Sources $(CORE)/Tests
 # Compiler warnings fail the engine build, as they do the app's (project.yml).
 STRICT      := -Xswiftc -warnings-as-errors
 
-.PHONY: core core-test project app app-test run test lint format check clean
+.PHONY: core core-test reports project app app-test run test lint format check clean
 
 # Builds the engine.
 core:
@@ -28,6 +28,11 @@ core:
 # Runs the engine's tests.
 core-test:
 	swift test --package-path $(CORE) --scratch-path $(CORE_BUILD) $(STRICT)
+
+# Writes the format support reports into docs/reports, from the matrix tests.
+reports:
+	CONVERTER_REPORT_DIR=$(CURDIR)/docs/reports swift test --package-path $(CORE) \
+		--scratch-path $(CORE_BUILD) $(STRICT) --filter MatrixTests
 
 # Generates Converter.xcodeproj from project.yml.
 project:

@@ -24,6 +24,7 @@ is the Command Line Tools. Always build through `make`, or set `DEVELOPER_DIR` t
 | `make lint` | Check formatting and style against `.swift-format`. Changes nothing. |
 | `make format` | Rewrite Swift files to match `.swift-format`. |
 | `make check` | `lint` then `test`: everything that must pass. |
+| `make reports` | Run the format matrix tests and rewrite `docs/reports/*.md`. Run it when a phase adds or changes formats, and commit the result. |
 | `make run` | Build and launch the app. |
 | `make clean` | Delete build output and the generated project. |
 

@@ -174,6 +174,18 @@ struct JobRunnerTests {
         }
     }
 
+    @Test func refusesToCombineFilesNoCombinerTakes() async throws {
+        try await withTemporaryFolder { folder in
+            let inputs = try ["a.txt", "b.txt"].map { try InputFile(url: makeFile($0, in: folder)) }
+            await #expect(throws: ConversionError.unsupportedConversion(fileName: "These 2 files", format: "Test")) {
+                try await runner(TestConverter.copying()).combine(inputs, to: .testOut)
+            }
+            await #expect(throws: ConversionError.unsupportedConversion(fileName: "These 0 files", format: "Test")) {
+                try await runner(TestConverter.copying()).combine([], to: .testOut)
+            }
+        }
+    }
+
     // MARK: - Progress
 
     @Test func reportsProgressFromZeroToOneWithoutGoingBackwards() async throws {

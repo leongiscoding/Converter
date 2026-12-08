@@ -34,7 +34,46 @@ public struct JobRunner: Sendable {
             throw ConversionError.unsupportedConversion(
                 fileName: input.url.lastPathComponent, format: format.displayName)
         }
-        let folder = input.folder
+        return try await produce(
+            in: input.folder, baseName: input.baseName, fileExtension: format.fileExtension, progress: progress
+        ) { destination, report in
+            try await converter.convert(input, to: format, options: options, destination: destination, progress: report)
+        }
+    }
+
+    /// Combines `inputs`, in order, into one file of `format`, such as several images into one
+    /// PDF. The result is saved next to the first input and named after it.
+    ///
+    /// - Returns: Where the result was saved.
+    /// - Throws: `ConversionError`. Cancelling the task throws `ConversionError.cancelled`.
+    @discardableResult
+    public func combine(
+        _ inputs: [InputFile],
+        to format: OutputFormat,
+        options: ConversionOptions = ConversionOptions(),
+        progress: @escaping ProgressHandler = { _ in }
+    ) async throws -> URL {
+        guard let first = inputs.first, let combiner = registry.combiner(for: inputs, to: format) else {
+            let fileName = inputs.count == 1 ? inputs[0].url.lastPathComponent : "These \(inputs.count) files"
+            throw ConversionError.unsupportedConversion(fileName: fileName, format: format.displayName)
+        }
+        return try await produce(
+            in: first.folder, baseName: first.baseName, fileExtension: format.fileExtension, progress: progress
+        ) { destination, report in
+            try await combiner.combine(inputs, to: format, options: options, destination: destination, progress: report)
+        }
+    }
+
+    /// Runs `work` against a staging file and moves the finished result into `folder`.
+    ///
+    /// This is where every safety rule is enforced, for single conversions and combinations alike.
+    private func produce(
+        in folder: URL,
+        baseName: String,
+        fileExtension: String,
+        progress: @escaping ProgressHandler,
+        work: (_ destination: URL, _ progress: @escaping ProgressHandler) async throws -> Void
+    ) async throws -> URL {
         guard FileManager.default.isWritableFile(atPath: folder.path(percentEncoded: false)) else {
             throw ConversionError.destinationNotWritable(folder, reason: "The folder is read-only.")
         }
@@ -43,16 +82,13 @@ public struct JobRunner: Sendable {
         // `defer` runs however this function ends: success, error or cancellation.
         defer { try? FileManager.default.removeItem(at: staging) }
 
-        let stagedName = OutputNamer.name(base: input.baseName, fileExtension: format.fileExtension, attempt: 1)
-        let staged = staging.appending(path: stagedName)
+        let staged = staging.appending(path: OutputNamer.name(base: baseName, fileExtension: fileExtension, attempt: 1))
         let reporter = ProgressReporter(progress)
         reporter.report(0)
 
         do {
             try Task.checkCancellation()
-            try await converter.convert(
-                input, to: format, options: options, destination: staged,
-                progress: { reporter.report($0) })
+            try await work(staged) { reporter.report($0) }
             // A converter that ignored cancellation still doesn't get its result saved.
             try Task.checkCancellation()
         } catch is CancellationError {
@@ -66,7 +102,7 @@ public struct JobRunner: Sendable {
         guard FileManager.default.fileExists(atPath: staged.path(percentEncoded: false)) else {
             throw ConversionError.encoderFailed("No file was produced.")
         }
-        let result = try place(staged, in: folder, base: input.baseName, fileExtension: format.fileExtension)
+        let result = try place(staged, in: folder, base: baseName, fileExtension: fileExtension)
         reporter.report(1)
         return result
     }

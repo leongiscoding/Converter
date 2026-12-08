@@ -88,7 +88,7 @@ uninstall:
 	-@pkill -x Converter; sleep 0.5
 	-@[ -x "$(INSTALLED_APP)/Contents/MacOS/Converter" ] && "$(INSTALLED_APP)/Contents/MacOS/Converter" --remove-login-item
 	rm -rf "$(INSTALLED_APP)"
-	-@defaults delete local.converter.app 2>/dev/null
+	-@defaults delete io.github.leongiscoding.converter 2>/dev/null
 	@echo "Converter is uninstalled."
 
 clean:

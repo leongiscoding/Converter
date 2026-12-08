@@ -1,7 +1,7 @@
 # The Xcode project is generated from this file: run `make project`.
 name: Converter
 options:
-  bundleIdPrefix: local.converter
+  bundleIdPrefix: io.github.leongiscoding
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -61,7 +61,7 @@ targets:
               - org.oasis-open.opendocument.text
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: local.converter.app
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.leongiscoding.converter
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
@@ -76,7 +76,7 @@ targets:
       - target: Converter
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: local.converter.tests
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.leongiscoding.converter.tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
   Converter:

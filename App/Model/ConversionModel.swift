@@ -217,6 +217,7 @@ final class ConversionModel {
     func cancel() {
         let waiting = pending.flatMap(\.ids)
         pending.removeAll()
+        queued.subtract(waiting)
         setStatus(.cancelled, for: waiting)
         for task in running.values {
             task.cancel()
@@ -235,18 +236,34 @@ final class ConversionModel {
     var activeCount: Int {
         items.filter { item in
             switch item.status {
-            case .waiting: pending.contains { $0.ids.contains(item.id) }
-            case .converting: true
+            case .waiting, .converting: queued.contains(item.id)
             default: false
             }
         }
         .count
     }
 
+    /// How far the current conversions have got together, from 0 to 1, or `nil` when nothing is
+    /// converting. Waiting files count as 0, so the figure only grows as work is done.
+    var overallProgress: Double? {
+        let fractions = items.compactMap { item -> Double? in
+            switch item.status {
+            case .waiting: queued.contains(item.id) ? 0 : nil
+            case .converting(let fraction): fraction
+            default: nil
+            }
+        }
+        guard !fractions.isEmpty else { return nil }
+        return fractions.reduce(0, +) / Double(fractions.count)
+    }
+
     // MARK: - The queue
 
     /// Jobs not started yet, in order.
     @ObservationIgnored private var pending: [Job] = []
+    /// Every file from the moment it's queued until its job ends, including the moment between
+    /// leaving `pending` and starting to convert.
+    @ObservationIgnored private var queued: Set<Item.ID> = []
     /// Jobs in progress, by the job's first file, so Cancel can stop them.
     @ObservationIgnored private var running: [Item.ID: Task<Void, Never>] = [:]
     /// Settings are read when a batch is queued, so a batch uses one set of settings throughout.
@@ -262,6 +279,7 @@ final class ConversionModel {
             }
         }
         pending += jobs
+        queued.formUnion(jobs.flatMap(\.ids))
         startWaitingJobs()
     }
 
@@ -274,6 +292,7 @@ final class ConversionModel {
             let runner = runner
             running[key] = Task {
                 await self.run(job, runner: runner, options: options)
+                self.queued.subtract(job.ids)
                 self.running[key] = nil
                 self.startWaitingJobs()
             }

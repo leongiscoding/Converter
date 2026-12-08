@@ -254,3 +254,38 @@ struct WheelConversionTests {
         #expect(AppSettings.wheelKey(from: defaults) == nil)
     }
 }
+
+// MARK: - The menu bar icon
+
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct MenuBarIconTests {
+    @Test(arguments: [(nil, 6), (0.0, 0), (0.2, 1), (0.5, 3), (0.99, 5), (1.0, 6)] as [(Double?, Int)])
+    func lightsASliceForEachSixthOfTheWork(progress: Double?, lit: Int) {
+        #expect(MenuBarGlyph.litSlices(for: progress) == lit)
+    }
+
+    @Test func drawsATemplateImageMacOSCanRecolour() {
+        let image = MenuBarGlyph.image(litSlices: 3)
+        #expect(image.isTemplate)
+        #expect(image.size == NSSize(width: 18, height: 18))
+    }
+
+    @Test func reportsProgressOnlyWhileConverting() async throws {
+        try await withTemporaryFolder { folder in
+            try makeTextFile("slow.txt", in: folder)
+            let model = ConversionModel(
+                runner: JobRunner(registry: ConverterRegistry([SlowConverter()])), options: { ConversionOptions() })
+            model.add([folder.appending(path: "slow.txt")])
+            #expect(model.overallProgress == nil)
+
+            model.convert()
+            let during = try #require(model.overallProgress)
+            #expect(during >= 0 && during < 1)
+
+            model.cancel()
+            await model.waitUntilFinished()
+            #expect(model.overallProgress == nil)
+        }
+    }
+}

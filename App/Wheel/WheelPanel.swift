@@ -4,8 +4,8 @@ import SwiftUI
 import os
 
 /// Writes to the Mac's system log. To read it:
-/// `log show --last 5m --predicate 'subsystem == "local.converter.app"' --info`
-let wheelLog = Logger(subsystem: "local.converter.app", category: "wheel")
+/// `/usr/bin/log show --last 5m --predicate 'subsystem == "io.github.leongiscoding.converter"' --info`
+let wheelLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "io.github.leongiscoding.converter", category: "wheel")
 
 /// The floating, see-through window the wheel is drawn in.
 ///

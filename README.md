@@ -2,67 +2,91 @@
 
 # Converter
 
-A small, offline file converter for macOS. Drop files in, pick a format, get a
-converted copy next to the original.
+A small, offline file converter for the Mac. Drop files in, or tap Shift while dragging them,
+pick a format, and get a converted copy next to the original.
 
-- Converts images, video, audio, documents and PDFs.
-- Uses only Apple's built-in frameworks. No third-party libraries.
-- No network code. Files never leave the Mac.
-- Never overwrites or changes the original file.
+- **Images, documents, PDFs, audio and video**, between the formats macOS supports.
+- **The convert wheel:** start dragging files in Finder, tap Shift, and drop them on a format.
+- **Private:** no network code at all. Files never leave your Mac.
+- **Safe:** the original is never changed, and nothing is ever overwritten.
+- **Native and small:** Swift and Apple's own frameworks, no third-party code, about 2.5 MB.
 
-Status: in development, Phase 7 of 10 done (the convert wheel). See [PLAN.md](PLAN.md) for the
-phase-by-phase build plan, and [docs/reports](docs/reports) for which conversions are tested.
+## Install
 
-## Using it
+1. Download **Converter-<version>.dmg** from the
+   [latest release](https://github.com/leongiscoding/Converter/releases/latest).
+2. Open it and drag **Converter** onto the **Applications** shortcut. (Don't run it straight
+   from the DMG.)
+3. Open Converter from Applications.
 
-- **Window:** drop files in, choose a format for each kind of file, click Convert.
-- **Convert wheel:** start dragging files in Finder, then tap Shift (keep the mouse button
-  held). A wheel of formats opens under the pointer; drop on one to convert. Drop in the middle,
-  or move off the wheel, to cancel. A Shift held before the drag starts doesn't count, so
-  ordinary Shift-drags work as before.
-- **Running in the background:** closing the window (red button, ⌘W) or pressing ⌘Q leaves
-  Converter running in the menu bar, without a Dock icon, so the wheel keeps working. Open the
-  window again from the menu bar icon. To stop it completely, choose **Quit Converter** in the
-  menu bar icon's menu, or press ⌥⌘Q. Turn on "Launch Converter at login" in Settings (⌘,) to
-  have it running after a restart.
+**The first time, macOS will block it.** Converter isn't signed with a paid Apple Developer ID,
+so macOS says it can't verify it. To open it anyway:
 
-Results are saved next to the original. Nothing is overwritten and nothing leaves the Mac.
+1. Click **Done** on the warning.
+2. Open **System Settings › Privacy & Security** and scroll to the message about Converter.
+3. Click **Open Anyway**, and confirm with your password.
 
-## Installing and uninstalling
+You only need to do this once. To check your download first, compare its SHA-256 with the one on
+the release page: `shasum -a 256 ~/Downloads/Converter-<version>.dmg`.
 
-**On this Mac, from the source:**
+Requires **macOS 14 or later on Apple silicon** (M1 or newer).
+
+## Use
+
+- **Window:** drop files in (or click +), choose a format for each kind of file, and click
+  **Convert**. Each finished file says where its copy was saved.
+- **Convert wheel:** start dragging files in Finder, keep the mouse button held, and tap
+  **Shift**. A wheel of the formats those files can become opens under the pointer; drop on
+  one to convert. Drop in the middle, or move off the wheel, to cancel. A Shift you were already
+  holding when the drag started doesn't count, so ordinary Shift-drags work as before.
+- **In the background:** closing the window, or pressing ⌘Q, keeps Converter running in the menu
+  bar so the wheel stays ready. To stop it completely, choose **Quit Converter** from its menu bar
+  icon, or press ⌥⌘Q.
+- **Settings** (⌘,): turn on **Launch Converter at login**, change the wheel's key, and set
+  image quality, video codec, audio bit rate, paper size, PDF page resolution, and whether to
+  keep details such as the date and location.
+
+## What it converts
+
+| From | To |
+|---|---|
+| Images: JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, WebP | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, PDF, or one PDF from several images |
+| Documents: TXT, RTF, HTML, Word (DOCX, DOC), OpenDocument (ODT) | TXT, RTF, HTML, DOCX, ODT, PDF |
+| PDF | Text, or PNG, JPEG, HEIC or TIFF images of its pages |
+| Audio: M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 | M4A (AAC or Lossless), WAV, AIFF, FLAC, CAF |
+| Video: MP4, MOV, M4V | MP4 (H.264 or HEVC), MOV, M4V, animated GIF, a still frame, or the sound alone |
+
+Each conversion is tested with files made by the tests; see [docs/reports](docs/reports). MP3 and
+WebP input are the exception: macOS can read them but not write them, so there are no test files.
+
+Limits worth knowing: MP3, WebP, WebM and MKV can't be written, because macOS has no encoders for
+them. Complex Word layouts (columns, headers, footnotes) may be simplified, and the app says so.
+Scanned PDFs have no text to copy.
+
+## Uninstall
+
+1. Choose **Quit Converter** from its menu bar icon.
+2. Drag **Converter** from Applications to the Trash.
+3. If you turned on launch at login, also remove it in **System Settings › General › Login
+   Items**.
+
+## Build from source
+
+You need Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+(`brew install xcodegen`).
 
 ```bash
-make install
+make run        # build and open a development version
+make check      # lint and run all tests
+make install    # put an optimised build in /Applications
+make uninstall  # remove it, with its login item and settings
+make dmg        # make the DMG for a release, in .build/dist
 ```
 
-Builds an optimised copy, puts it in /Applications (replacing an older one) and opens it. Turn
-on "Launch Converter at login" in Settings to have the wheel ready after a restart.
+[PLAN.md](PLAN.md) explains how it's built, phase by phase, and [CLAUDE.md](CLAUDE.md) lists the
+project's rules. The DMG script can also sign and notarize with a Developer ID; see the notes at
+the top of [scripts/make-dmg.sh](scripts/make-dmg.sh).
 
-```bash
-make uninstall
-```
+## Licence
 
-Quits Converter, removes its login item, and deletes the app and its settings.
-
-To try a development build without installing, run `make run`.
-
-**To share it, as a DMG:**
-
-```bash
-make dmg
-```
-
-Makes `.build/dist/Converter-<version>.dmg` and a `.sha256` checksum file to publish with it.
-Whoever opens the DMG drags Converter onto the Applications shortcut.
-
-The DMG is signed "ad hoc", not with an Apple Developer ID, so on another Mac the first launch is
-blocked. To open it there: try to open Converter once, then go to System Settings › Privacy &
-Security and click **Open Anyway**. With a paid Apple Developer Program membership the script
-signs and notarizes instead, so it opens anywhere without that step; see the notes at the top of
-[scripts/make-dmg.sh](scripts/make-dmg.sh).
-
-## Requirements
-
-- macOS 14 or later, on Apple silicon
-- Xcode 16 or later (to build)
+[MIT](LICENSE).

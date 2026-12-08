@@ -347,7 +347,7 @@ wheel drops while other conversions run, and drawing in light and dark mode. How
   really is before closing, and it waits 0.4 s after the button comes up so the drop always
   arrives before it hides (otherwise a drop could fall through to Finder behind it).
 - Opens, drops, closes and ignored reports go to the system log (subsystem
-  `local.converter.app`; read it with `/usr/bin/log`, since zsh has its own `log`).
+  `io.github.leongiscoding.converter`; read it with `/usr/bin/log`, since zsh has its own `log`).
 - Finished rows in the window say "Saved as <name>", so results are easy to find.
 - Quitting, as asked for on 2026-12-08: ⌘Q (shown as "Close and Keep Running") and Quit in the
   Dock close the windows and keep Converter running, so the wheel stays ready. It stops fully
@@ -357,7 +357,10 @@ wheel drops while other conversions run, and drawing in light and dark mode. How
   `NSApp.setActivationPolicy(.accessory)`); opening it switches back. Automatic termination is
   turned off, because macOS may otherwise quietly quit a windowless app and stop the wheel.
 - The app keeps running in the menu bar after the window closes, shows how many files are
-  converting, and can start at login (`SMAppService`). Failed wheel conversions post a
+  converting, and can start at login (`SMAppService`). Its menu bar icon is a one-colour
+  version of the app icon (ring of six slices around a document), drawn as a template image so
+  macOS colours it for light and dark menu bars; while converting, the slices light up one by
+  one with overall progress. Failed wheel conversions post a
   notification.
 - `make install` and `make uninstall` put an optimised build in /Applications and take it out
   again (app, login item and settings).

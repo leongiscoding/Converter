@@ -56,7 +56,9 @@ Requires **macOS 14 or later on Apple silicon** (M1 or newer).
 | Audio: M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 | M4A (AAC or Lossless), WAV, AIFF, FLAC, CAF |
 | Video: MP4, MOV, M4V | MP4 (H.264 or HEVC), MOV, M4V, animated GIF, a still frame, or the sound alone |
 
-Each conversion is tested with files made by the tests; see [docs/reports](docs/reports). MP3 and
+Each conversion is tested with files made by the tests; see [docs/reports](docs/reports). Before a
+release, the app is also checked by hand with
+[docs/manual-test-checklist.md](docs/manual-test-checklist.md). MP3 and
 WebP input are the exception: macOS can read them but not write them, so there are no test files.
 
 Limits worth knowing: MP3, WebP, WebM and MKV can't be written, because macOS has no encoders for

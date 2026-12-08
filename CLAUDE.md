@@ -30,6 +30,7 @@ is the Command Line Tools. Always build through `make`, or set `DEVELOPER_DIR` t
 | `make reports` | Run the format matrix tests and rewrite `docs/reports/*.md`. Run it when a phase adds or changes formats, and commit the result. |
 | `make run` | Build and launch the app. |
 | `make install` / `make uninstall` | Put an optimised build in /Applications, or remove it with its login item and settings. |
+| `make samples` | Make sample files on the Desktop for the hand checks in `docs/manual-test-checklist.md` (`SAMPLES=<folder>` to choose). |
 | `make dmg` | Make `.build/dist/Converter-<version>.dmg` and its `.sha256` for sharing (`scripts/make-dmg.sh`; ad hoc unless signing variables are set). |
 | `make clean` | Delete build output and the generated project. |
 

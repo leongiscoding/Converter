@@ -8,7 +8,8 @@ converted copy next to the original.
 - No network code. Files never leave the Mac.
 - Never overwrites or changes the original file.
 
-Status: planning. See [PLAN.md](PLAN.md) for the phase-by-phase build plan.
+Status: in development, Phase 1 of 9 done (engine foundations). See [PLAN.md](PLAN.md) for the
+phase-by-phase build plan.
 
 ## Requirements
 

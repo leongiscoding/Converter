@@ -29,11 +29,11 @@ enum DocumentReader {
                 try SendableText(
                     NSAttributedString(
                         data: clean,
-                        options: [
+                        options: readingOptions([
                             .documentType: NSAttributedString.DocumentType.html,
                             .characterEncoding: String.Encoding.utf8.rawValue,
                             .timeout: 10,
-                        ],
+                        ]),
                         documentAttributes: nil))
             }
             return DocumentContent(text: text.value, page: nil)
@@ -43,16 +43,41 @@ enum DocumentReader {
                 // their paper size and margins.
                 var attributes: NSDictionary?
                 let text = try NSAttributedString(
-                    data: data, options: [.documentType: kind.documentType], documentAttributes: &attributes)
+                    data: data, options: readingOptions([.documentType: kind.documentType]),
+                    documentAttributes: &attributes)
                 let page = (attributes as? [NSAttributedString.DocumentAttributeKey: Any])
                     .flatMap(PageSetup.init(documentAttributes:))
-                return DocumentContent(text: text, page: page)
+                return DocumentContent(text: touchedUp(text, from: data, kind: kind), page: page)
             } catch {
                 throw ConversionError.unreadableFile(
                     input.url, reason: "It isn't a valid \(input.url.pathExtension.uppercased()) file, or it's damaged."
                 )
             }
         }
+    }
+
+    /// `options`, plus asking for list bullets to be kept in the text. Inside an app, the text
+    /// system otherwise leaves them out and keeps them only as list settings, which the PDF
+    /// writer doesn't draw, so lists would lose their bullets.
+    private static func readingOptions(
+        _ options: [NSAttributedString.DocumentReadingOptionKey: Any]
+    ) -> [NSAttributedString.DocumentReadingOptionKey: Any] {
+        var options = options
+        if #available(macOS 15, *) {
+            options[.textKit1ListMarkerFormatDocumentOption] = true
+        }
+        return options
+    }
+
+    /// For Word files, puts back the tab stops, list indents, paragraph lines, links and a
+    /// closer font that Apple's reader drops. If the file's details can't be read, the text is
+    /// returned as Apple's reader made it.
+    private static func touchedUp(_ text: NSAttributedString, from data: Data, kind: DocumentKind) -> NSAttributedString
+    {
+        guard kind.documentType == .officeOpenXML, let layout = try? WordLayout.read(docx: data) else { return text }
+        let copy = NSMutableAttributedString(attributedString: text)
+        WordTouchUp.apply(layout, to: copy)
+        return copy
     }
 
     /// How plain text looks once it has to have a font, such as in a PDF or Word file.

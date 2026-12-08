@@ -60,8 +60,10 @@ Each conversion is tested with files made by the tests; see [docs/reports](docs/
 WebP input are the exception: macOS can read them but not write them, so there are no test files.
 
 Limits worth knowing: MP3, WebP, WebM and MKV can't be written, because macOS has no encoders for
-them. Word files keep their page size and margins in PDF, but complex layouts (columns, headers,
-footnotes, text boxes) may be simplified, and the app says so.
+them. Word files keep their page size, margins, tab stops, list indents, heading lines and links in
+PDF, but complex layouts (columns, headers, footnotes, text boxes) may be simplified, and the app
+says so. If a Word file's font isn't installed (such as Calibri without Microsoft Office), a
+similar font sized to match is used instead.
 Scanned PDFs have no text to copy.
 
 ## Uninstall

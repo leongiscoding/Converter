@@ -73,12 +73,53 @@ enum DocumentWriter {
             let origin = CGPoint(x: page.left, y: page.top)
             layout.drawBackground(forGlyphRange: glyphs, at: origin)
             layout.drawGlyphs(forGlyphRange: glyphs, at: origin)
+            drawParagraphLines(layout: layout, glyphs: glyphs, origin: origin, width: textSize.width)
             context.restoreGState()
+            addLinks(layout: layout, container: container, glyphs: glyphs, page: page, context: context)
             context.endPDFPage()
 
             laidOut = NSMaxRange(glyphs)
             progress(Double(laidOut) / Double(totalGlyphs))
         } while laidOut < layout.numberOfGlyphs
         context.closePDF()
+    }
+
+    /// Draws the lines Word puts under some paragraphs, such as under section headings, on the
+    /// page where each paragraph ends. The context is flipped, so y grows downwards.
+    private static func drawParagraphLines(layout: NSLayoutManager, glyphs: NSRange, origin: CGPoint, width: Double) {
+        guard let storage = layout.textStorage else { return }
+        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        storage.enumerateAttribute(.paragraphBottomBorder, in: characters) { value, range, _ in
+            guard let border = value as? ParagraphBorder, range.length > 0 else { return }
+            let lastGlyph = layout.glyphIndexForCharacter(at: NSMaxRange(range) - 1)
+            guard NSLocationInRange(lastGlyph, glyphs) else { return }
+            let line = layout.lineFragmentUsedRect(forGlyphAt: lastGlyph, effectiveRange: nil)
+            let y = origin.y + line.maxY + border.space + border.width / 2
+            let path = NSBezierPath()
+            path.move(to: CGPoint(x: origin.x, y: y))
+            path.line(to: CGPoint(x: origin.x + width, y: y))
+            path.lineWidth = border.width
+            border.color.setStroke()
+            path.stroke()
+        }
+    }
+
+    /// Makes link text clickable in the PDF. PDF link areas are measured from the page's
+    /// bottom-left, unlike the flipped drawing above.
+    private static func addLinks(
+        layout: NSLayoutManager, container: NSTextContainer, glyphs: NSRange, page: PageSetup, context: CGContext
+    ) {
+        guard let storage = layout.textStorage else { return }
+        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        storage.enumerateAttribute(.link, in: characters) { value, range, _ in
+            let url = (value as? URL) ?? (value as? String).flatMap(URL.init(string:))
+            guard let url else { return }
+            let linkGlyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            let box = layout.boundingRect(forGlyphRange: linkGlyphs, in: container)
+            let area = CGRect(
+                x: page.left + box.minX, y: page.paper.height - (page.top + box.maxY), width: box.width,
+                height: box.height)
+            context.setURL(url as CFURL, for: area)
+        }
     }
 }

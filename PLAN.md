@@ -177,6 +177,27 @@ paper size setting on Automatic the document's page wins; choosing A4 or Letter 
 but keeps the document's margins. The settings also carry over to Word and RTF output. ODT and
 DOC report no page settings through Apple's text system, so they still use the setting.
 
+**Later fix (2026-12-08), Word details:** Apple's reader drops several things a Word file asks
+for. The engine now reads the .docx file's own XML (with a small zip reader of its own, using
+Apple's Compression framework) and puts them back:
+
+- right and centre tab stops, such as dates at the right margin
+- lines under paragraphs, such as under section headings (drawn in PDFs only)
+- the file's own list indents
+- font sizes: Word gives text with no size of its own 10 points, Apple's reader 12
+- links, blue, underlined and clickable in PDFs
+- a closer stand-in when the file's font isn't installed: Helvetica Neue at 90% of the size,
+  with Calibri's line height, for narrow sans-serif fonts such as Calibri; Times New Roman for
+  serif fonts
+
+Inside an app (but not in command-line tools or the engine's tests), Apple's reader leaves list
+bullets out of the text since macOS 15, so PDFs lost them. The reader now asks for them to be kept
+(`textKit1ListMarkerFormatDocumentOption`); an app test covers it.
+
+Paragraph details are only put back when Word's paragraphs line up one to one with what Apple's
+reader made; files with tables or text boxes keep Apple's layout. No font is bundled (rule 4),
+so text set in a missing font is close to the original but not identical.
+
 **Status:** done on 2026-12-08. All 35 document pairs and all 5 PDF outputs pass; see
 [docs/reports/document-matrix.md](docs/reports/document-matrix.md).
 
@@ -487,6 +508,8 @@ Agreed on 2026-12-08.
   charts, equations, comments and tracked changes are often lost or simplified (general
   behaviour of the text system, not yet tested feature by feature here). Avoiding it would need
   an office suite's layout engine, which breaks rule 4. The app shows a notice instead (Phase 6).
+- A Word file whose font isn't installed (such as Calibri on a Mac without Microsoft Office) uses
+  a stand-in sized to match line lengths, so a line can still break one word earlier or later.
 - Plain RTF can't hold pictures, so they are dropped when converting to RTF.
 - Scanned PDFs have no text to copy; reading text from images is out of scope.
 - SVG input is not planned. macOS has no public API for rendering it reliably.

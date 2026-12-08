@@ -22,7 +22,11 @@ A convert-only file converter for macOS, written from scratch in Swift.
 - Extra wheel rings for tools and actions (Swivel's Tools and Actions rings).
 - Finder Quick Action, Services, Shortcuts, command line.
 - Archives (ZIP, TAR, 7Z). They are packing, not converting, and carry the most security risk.
-- Formats Apple does not encode: writing WebP, JPEG XL, MP3, Ogg, WebM, MKV.
+- Formats Apple's frameworks can't handle, which would need third-party code (decision 7):
+  writing WebP, JPEG XL, MP3 and WMA; reading or writing MKV, WebM and WMV; Pages; PowerPoint
+  slides.
+- Not planned for now, though possible without third-party code: XLSX and ODS spreadsheets,
+  EPUB, SVG input. Each would mean writing a large file-format reader or writer ourselves.
 
 ### Rules the app must always follow
 
@@ -45,6 +49,10 @@ A convert-only file converter for macOS, written from scratch in Swift.
 
 The exact list is confirmed at run time: the app asks macOS which formats it can
 write and only offers those.
+
+Phase 8 adds: subtitles (SRT, VTT, plain text), tables (CSV, TSV), Markdown in and out, more
+image outputs (JPEG 2000, ICO, ICNS, PSD, TGA), Ogg Opus audio output, and PDF to Word, RTF or
+Markdown.
 
 ## 3. Architecture
 
@@ -291,7 +299,38 @@ as fallbacks if it breaks.
 **Done when:** dragging a HEIC photo from Finder, tapping Shift and dropping on JPEG saves the
 JPEG next to the original, and a plain Shift-drag in Finder is unaffected.
 
-### Phase 8: Hardening
+### Phase 8: More formats
+
+**Goal:** close most of the gap with converters such as Tangerine, using only Apple's
+frameworks (decision 7). Each item is a new converter in the registry, so earlier phases don't
+change.
+
+1. **Subtitles:** SRT ↔ VTT, and either to plain text (the dialogue only, without timings). A
+   new `subtitles` file family. Timings, line breaks and basic tags (`<i>`, `<b>`) come across;
+   VTT-only features such as positioning are dropped going to SRT.
+2. **Tables:** CSV ↔ TSV, following the CSV standard's quoting rules (fields with commas,
+   quotes or line breaks), with the text-encoding detection from Phase 3. A new `table` file
+   family.
+3. **Markdown:** read through Foundation's Markdown support into every document output, and
+   written from styled text: headings, bold, italic, lists, links and code. Anything Markdown
+   can't express, such as colours and fonts, is dropped.
+4. **More image outputs:** JPEG 2000, ICO, ICNS, PSD and TGA, which ImageIO already writes. ICO
+   and ICNS only allow certain sizes (ICO up to 256 pixels; ICNS 16 to 1024 in fixed steps), so
+   images are scaled to fit, the one exception to "no resizing" because the formats require it.
+5. **Ogg Opus audio:** macOS has an Opus encoder and can write Ogg files, but this is untested.
+   Start with a probe; if it works, add "Ogg (Opus)" with the AAC bit-rate setting. Opus only
+   runs at 48 kHz and below, so higher sample rates are converted, as for AAC.
+6. **PDF to Word, RTF or Markdown:** the text and basic styling of each page through PDFKit,
+   then the Phase 3 writers. Page layout, columns and positioned pictures aren't kept; the
+   result is the PDF's words in reading order.
+
+**Tests:** each item gets round-trip and matrix tests with files generated in code, added to
+`make reports` (`subtitle-matrix.md`, `table-matrix.md`, and new rows in the existing reports).
+
+**Done when:** every new pair passes in the reports, `make check` passes, and the app has no new
+dependencies.
+
+### Phase 9: Hardening
 
 **Goal:** it behaves well on bad input and large files.
 
@@ -305,7 +344,7 @@ JPEG next to the original, and a plain Shift-drag in Finder is unaffected.
 **Done when:** every case above produces a correct result or a clear error, and never a crash
 or a partial file.
 
-### Phase 9: Packaging
+### Phase 10: Packaging
 
 **Goal:** an app you can keep in `/Applications`.
 
@@ -319,7 +358,7 @@ or a partial file.
 
 ```
 Phase 0 → Phase 1 → Phase 2 ─┐
-                    Phase 3 ─┼→ Phase 6 → Phase 7 → Phase 8 → Phase 9
+                    Phase 3 ─┼→ Phase 6 → Phase 7 → Phase 8 → Phase 9 → Phase 10
                     Phase 4 → Phase 5 ─┘
 ```
 
@@ -328,6 +367,9 @@ Phase 0 → Phase 1 → Phase 2 ─┐
 - Phase 6 can begin after Phase 2, with more formats appearing as later phases land.
 - Phase 7 (the wheel) needs Phase 6's job runner wiring and settings, and can begin as soon as
   images work.
+- Phase 8 (more formats) only adds converters, so it could run any time after Phase 5. It comes
+  after the app so the app is usable first; new formats then appear in the window and the wheel
+  without changes there.
 
 ## 6. Decisions
 
@@ -338,9 +380,10 @@ Agreed on 2026-12-08.
 | 1 | **Where results are saved.** | Next to the original. The app is unsandboxed with hardened runtime, because a sandboxed app can only save to a folder the user picks. |
 | 2 | **How the Xcode project is created.** | XcodeGen, a build-time tool installed with Homebrew and not shipped in the app, so the project is a small readable text file. |
 | 3 | **Minimum macOS version.** | macOS 14, which keeps the SwiftUI code simpler. |
-| 4 | **App name.** | "Converter" as the working name. The final name is chosen in Phase 9. |
+| 4 | **App name.** | "Converter" as the working name. The final name is chosen in Phase 10. |
 | 5 | **Convert wheel.** | Added on 2026-12-08: a single Convert ring opened by tapping a key during a file drag, like Swivel's. The app therefore also runs in the menu bar. |
 | 6 | **Complex Word layouts.** | Agreed on 2026-12-08: accept the text system's limits rather than bundle an office suite, and show a layout notice for Word and OpenDocument files (Phase 6). |
+| 7 | **More formats, still no third-party code.** | Agreed on 2026-12-08 after comparing with Tangerine: keep rule 4, and add the formats Apple's frameworks can handle as Phase 8, after the app. MP3 and WebP output, MKV, WebM, WMV, WMA, Pages and PowerPoint stay out, because they would need third-party code. |
 
 ## 7. Known limits
 

@@ -13,7 +13,7 @@ settings:
     # Compiler warnings fail the build.
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
-    # Signed to run on this Mac only. Phase 9 covers signing for distribution.
+    # Signed to run on this Mac only. Phase 10 covers signing for distribution.
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     DEVELOPMENT_TEAM: ""

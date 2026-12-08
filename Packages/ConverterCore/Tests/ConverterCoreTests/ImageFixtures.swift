@@ -135,6 +135,25 @@ enum ImageFixtures {
         return colors
     }
 
+    /// The name of the pattern colour closest to `color`: "red", "green", "blue", "white" or
+    /// "clear". Video codecs shift colours too much for exact checks, but never so far that one
+    /// pattern colour looks like another.
+    static func nearestName(_ color: RGBA) -> String {
+        let named: [(String, RGBA)] = [
+            ("red", red), ("green", green), ("blue", blue), ("white", white), ("clear", clear),
+        ]
+        let distance = { (other: RGBA) in
+            [color.red - other.red, color.green - other.green, color.blue - other.blue, color.alpha - other.alpha]
+                .map { $0 * $0 }.reduce(0, +)
+        }
+        return named.min { distance($0.1) < distance($1.1) }?.0 ?? "none"
+    }
+
+    /// The nearest pattern colour in each quarter of `image`.
+    static func names(of image: CGImage) throws -> [Quarter: String] {
+        try colors(of: image).mapValues(nearestName)
+    }
+
     /// Whether two sets of quarter colours match, allowing for lossy formats.
     static func matches(_ actual: [Quarter: RGBA], _ expected: [Quarter: RGBA]) -> Bool {
         Quarter.allCases.allSatisfy { quarter in

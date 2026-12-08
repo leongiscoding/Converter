@@ -6,6 +6,8 @@ import Testing
 /// Converts a test tone from every audio format to every other, and measures each result.
 ///
 /// Run `make reports` to also write the results to docs/reports/audio-matrix.md.
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct AudioMatrixTests {
     private struct Input {
         let name: String

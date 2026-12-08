@@ -209,6 +209,25 @@ and empty PDFs fail with a clear message; an HTML file with a remote image makes
 **Tests:** matrix over every pair with short clips generated in code; duration and dimensions;
 rotated clip stays upright; clip without audio; cancel mid-way leaves nothing behind.
 
+**Status:** done on 2026-12-08. All 41 video pairs pass; see
+[docs/reports/video-matrix.md](docs/reports/video-matrix.md). How it turned out:
+
+- MP4 (H.264) and MP4 (HEVC) always end in that codec. MOV and M4V keep H.264 or HEVC video as
+  it is and re-encode anything else (such as ProRes) with the chosen codec, H.264 by default.
+  Re-wrapping is used only when `AVAssetExportSession` confirms the container accepts every
+  track; otherwise the video is re-encoded at the highest quality, at its own size.
+- An `.mp4` is offered both MP4 codecs, because finding out which it already uses means
+  reading the file; picking the one it has just copies the video.
+- GIF: up to 15 frames a second and 480 pixels on the longest side, and at most 600 frames, so
+  long videos get fewer frames per second. The still frame comes from the middle of the video.
+- Sound is extracted with `AVAssetReader` and written by the Phase 4 audio writer, which now
+  accepts samples from any source (`AudioSamples`). Extracting to M4A re-encodes the AAC.
+- Location and other details are kept by default and removed with "keep metadata" off. MP4 and
+  M4V store the location in the MP4 format's own field rather than QuickTime's.
+- HDR: re-wrapping keeps it, and HEVC re-encoding uses Apple's HEVC preset, which is meant to
+  keep it; H.264 can't hold HDR. Not tested, because there is no HDR test clip yet.
+- Surround channel order from video sound is handled as in Phase 4, and not separately tested.
+
 ### Phase 6: The app
 
 **Goal:** a usable window on top of the engine.

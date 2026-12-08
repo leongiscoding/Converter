@@ -7,6 +7,8 @@ import Testing
 
 /// The app promises never to go online. HTML is the one input that asks to: pages can point at
 /// images, stylesheets, fonts and frames on the internet.
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct HTMLOfflineTests {
     private let runner = JobRunner(registry: .standard)
 

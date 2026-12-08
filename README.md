@@ -8,7 +8,8 @@ converted copy next to the original.
 - No network code. Files never leave the Mac.
 - Never overwrites or changes the original file.
 
-Status: in development, Phase 4 of 9 done (audio). See [PLAN.md](PLAN.md) for the
+Status: in development, Phase 5 of 9 done (video). The conversion engine is complete; the app
+window comes next. See [PLAN.md](PLAN.md) for the
 phase-by-phase build plan, and [docs/reports](docs/reports) for which conversions are tested.
 
 ## Requirements

@@ -1,11 +1,11 @@
 import AudioToolbox
 import Foundation
 
-/// Decodes an `AudioSource` and encodes it into a new file.
+/// Encodes audio samples, from an audio file or a video's sound, into a new audio file.
 ///
-/// Both sides talk to the program in the same plain form, 32-bit floating-point samples at the
-/// source's sample rate. Core Audio handles the rest: decoding the source, converting the sample
-/// rate when the target needs another, and encoding. 32-bit floats hold 24-bit audio exactly, so
+/// Sources hand over samples in one plain form, 32-bit floating-point numbers at the source's
+/// sample rate. Core Audio handles the rest: converting the sample rate when the target needs
+/// another, and encoding. 32-bit floats hold 24-bit audio exactly, so
 /// lossless conversions stay lossless.
 enum AudioWriter {
     /// Frames converted per step: about a fifth of a second of CD-quality audio.
@@ -15,7 +15,7 @@ enum AudioWriter {
     static let aacSampleRates: [Double] = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000]
 
     static func convert(
-        _ source: AudioSource, to target: AudioTarget, options: ConversionOptions, destination: URL,
+        _ source: any AudioSamples, to target: AudioTarget, options: ConversionOptions, destination: URL,
         progress: ProgressHandler
     ) throws {
         var fileFormat = try outputFormat(for: source, target: target)
@@ -37,17 +37,10 @@ enum AudioWriter {
             if outputOpen { ExtAudioFileDispose(output) }
         }
 
-        // Both files exchange 32-bit float samples, interleaved (left, right, left, right…).
+        // Samples arrive as 32-bit floats, interleaved (left, right, left, right…).
         let channels = source.channels
-        var client = AudioStreamBasicDescription(
-            mSampleRate: source.sampleRate, mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
-            mBytesPerPacket: 4 * channels, mFramesPerPacket: 1, mBytesPerFrame: 4 * channels,
-            mChannelsPerFrame: channels, mBitsPerChannel: 32, mReserved: 0)
+        var client = AudioStreamBasicDescription.interleavedFloats(sampleRate: source.sampleRate, channels: channels)
         let clientSize = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        try check(
-            ExtAudioFileSetProperty(source.file, kExtAudioFileProperty_ClientDataFormat, clientSize, &client),
-            "The audio couldn't be decoded.")
         try check(
             ExtAudioFileSetProperty(output, kExtAudioFileProperty_ClientDataFormat, clientSize, &client),
             "The audio couldn't be encoded.")
@@ -76,24 +69,24 @@ enum AudioWriter {
 
     /// Reads and writes the audio a chunk at a time, so a long recording never fills memory.
     private static func copySamples(
-        from source: AudioSource, to output: ExtAudioFileRef, channels: UInt32, progress: ProgressHandler
+        from source: any AudioSamples, to output: ExtAudioFileRef, channels: UInt32, progress: ProgressHandler
     ) throws {
         let samples = UnsafeMutableBufferPointer<Float>.allocate(capacity: Int(chunkFrames * channels))
         defer { samples.deallocate() }
         let total = max(Double(source.frameCount), 1)
         var done = 0.0
 
+        guard let start = samples.baseAddress else { return }
+
         while true {
             try Task.checkCancellation()
-            var frames = chunkFrames
+            let frames = try source.readFloats(into: start, frames: chunkFrames)
+            if frames == 0 { break }
             var buffers = AudioBufferList(
                 mNumberBuffers: 1,
                 mBuffers: AudioBuffer(
-                    mNumberChannels: channels, mDataByteSize: chunkFrames * channels * 4,
-                    mData: UnsafeMutableRawPointer(samples.baseAddress)))
-            try check(
-                ExtAudioFileRead(source.file, &frames, &buffers), "The audio couldn't be read. It may be damaged.")
-            if frames == 0 { break }
+                    mNumberChannels: channels, mDataByteSize: frames * channels * 4,
+                    mData: UnsafeMutableRawPointer(start)))
             try check(ExtAudioFileWrite(output, frames, &buffers), "The audio couldn't be written.")
             done += Double(frames)
             progress(done / total)
@@ -102,7 +95,7 @@ enum AudioWriter {
 
     /// The format of the new file: the target's codec, keeping the source's sample rate,
     /// channels and bit depth wherever the target allows.
-    static func outputFormat(for source: AudioSource, target: AudioTarget) throws -> AudioStreamBasicDescription {
+    static func outputFormat(for source: any AudioSamples, target: AudioTarget) throws -> AudioStreamBasicDescription {
         let channels = source.channels
         var format = AudioStreamBasicDescription()
         format.mSampleRate = source.sampleRate
@@ -144,7 +137,7 @@ enum AudioWriter {
     /// speaker, while most files start with front left. Core Audio is asked which orders the
     /// encoder accepts.
     static func channelLayouts(
-        for source: AudioSource, format: AudioStreamBasicDescription
+        for source: any AudioSamples, format: AudioStreamBasicDescription
     ) -> (file: Data?, client: Data?) {
         guard source.channels > 2, let sourceLayout = source.channelLayout else { return (nil, nil) }
         let accepted = encodableLayoutTags(for: format)
@@ -183,14 +176,14 @@ enum AudioWriter {
 
     /// Bit depth for uncompressed output: the source's, rounded up to 16, 24 or 32. Lossy
     /// sources become 16-bit, the CD standard.
-    static func pcmDepth(for source: AudioSource) -> Int {
+    static func pcmDepth(for source: any AudioSamples) -> Int {
         guard let depth = source.bitDepth, !source.isFloat else { return source.isFloat ? 24 : 16 }
         if depth <= 16 { return 16 }
         return depth <= 24 ? 24 : 32
     }
 
     /// Bit depth for lossless codecs: 16, 20, 24 or 32, matching the source.
-    static func losslessDepth(for source: AudioSource) -> Int {
+    static func losslessDepth(for source: any AudioSamples) -> Int {
         if source.isFloat { return 24 }
         guard let depth = source.bitDepth else { return 16 }
         return [16, 20, 24, 32].first { $0 >= depth } ?? 32

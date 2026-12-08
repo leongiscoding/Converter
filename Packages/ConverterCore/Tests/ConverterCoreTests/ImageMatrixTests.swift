@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 /// Converts the test pattern from every image format to every other, and checks each result.
 ///
 /// Run `make reports` to also write the results to docs/reports/image-matrix.md.
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct ImageMatrixTests {
     private enum Outcome: String {
         case passed = "✓"

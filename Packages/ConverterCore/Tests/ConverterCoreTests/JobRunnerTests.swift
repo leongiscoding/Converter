@@ -3,6 +3,8 @@ import Testing
 
 @testable import ConverterCore
 
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct JobRunnerTests {
     private func runner(_ converters: any Converter...) -> JobRunner {
         JobRunner(registry: ConverterRegistry(converters))
@@ -159,7 +161,10 @@ struct JobRunnerTests {
                 try await Task.sleep(for: .seconds(30))  // Ends early with an error when cancelled.
             }
 
-            let job = Task { try await runner(converter).run(InputFile(url: original), to: .testOut) }
+            let job = Task {
+                defer { signalStarted.finish() }  // Ends the wait below even if the job stops early.
+                return try await runner(converter).run(InputFile(url: original), to: .testOut)
+            }
             for await _ in started { break }  // Wait until the converter is half-way.
             job.cancel()
 

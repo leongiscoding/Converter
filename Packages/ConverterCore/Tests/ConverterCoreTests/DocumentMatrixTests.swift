@@ -9,6 +9,8 @@ import Testing
 /// format they offer, and checks each result.
 ///
 /// Run `make reports` to also write the results to docs/reports/document-matrix.md.
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct DocumentMatrixTests {
     /// Input formats, by file extension. Plain text has no styling, so bold isn't checked for it.
     private static let inputs = ["txt", "rtf", "html", "docx", "doc", "odt"]

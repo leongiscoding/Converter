@@ -6,6 +6,8 @@ import Testing
 
 @testable import ConverterCore
 
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct PDFConverterTests {
     private let runner = JobRunner(registry: .standard)
 

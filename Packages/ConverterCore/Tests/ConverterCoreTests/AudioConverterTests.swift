@@ -5,6 +5,8 @@ import UniformTypeIdentifiers
 
 @testable import ConverterCore
 
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
 struct AudioConverterTests {
     private let runner = JobRunner(registry: .standard)
 
@@ -177,6 +179,7 @@ struct AudioConverterTests {
             let (started, signalStarted) = AsyncStream<Void>.makeStream()
 
             let job = Task {
+                defer { signalStarted.finish() }  // Ends the wait below even if the job stops early.
                 try await runner.run(input, to: AudioFormats.flac) { fraction in
                     if fraction > 0.05 { signalStarted.yield() }
                 }

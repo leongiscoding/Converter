@@ -1,0 +1,133 @@
+import AVFoundation
+import Foundation
+import ImageIO
+import Testing
+
+@testable import ConverterCore
+
+/// Converts a test clip from every video format to every format videos offer, and checks each
+/// result.
+///
+/// Run `make reports` to also write the results to docs/reports/video-matrix.md.
+/// A test that runs longer than its limit fails, by name, instead of stalling the whole run.
+@Suite(.timeLimit(.minutes(2)))
+struct VideoMatrixTests {
+    private struct Input {
+        let name: String
+        let fileName: String
+        let codec: AVVideoCodecType
+        /// The codec a MOV or M4V result keeps: the source's own, or H.264 if it can't stay.
+        let keptCodec: String
+    }
+
+    private static let inputs = [
+        Input(name: "MP4 (H.264)", fileName: "clip.mp4", codec: .h264, keptCodec: "avc1"),
+        Input(name: "MOV (HEVC)", fileName: "clip.mov", codec: .hevc, keptCodec: "hvc1"),
+        Input(name: "MOV (ProRes)", fileName: "clip.mov", codec: .proRes422, keptCodec: "avc1"),
+        Input(name: "M4V (H.264)", fileName: "clip.m4v", codec: .h264, keptCodec: "avc1"),
+    ]
+
+    @Test func convertsEveryVideoFormatToEveryOutput() async throws {
+        let runner = JobRunner(registry: .standard)
+        let outputs = VideoTarget.all
+        var rows: [(String, [String])] = []
+
+        for input in Self.inputs {
+            let marks = try await withTemporaryFolder { folder in
+                let file = folder.appending(path: input.fileName)
+                try await VideoFixtures.writeClip(to: file, codec: input.codec)
+                let inputFile = try InputFile(url: file)
+                let offered = runner.registry.outputFormats(for: inputFile)
+
+                var marks: [String] = []
+                for output in outputs {
+                    if !offered.contains(output.format) {
+                        marks.append("–")
+                    } else {
+                        let passed = await check(inputFile, input, to: output, runner)
+                        marks.append(passed ? "✓" : "✗")
+                    }
+                }
+                return marks
+            }
+            rows.append((input.name, marks))
+        }
+        try writeReport(rows, outputs: outputs.map(\.format.displayName))
+    }
+
+    /// Converts and checks the result: videos for length, size, codec, sound and picture; GIFs
+    /// and stills for size and picture; sound for length and pitch.
+    private func check(_ inputFile: InputFile, _ input: Input, to output: VideoTarget, _ runner: JobRunner) async
+        -> Bool
+    {
+        let pair = "\(input.name) → \(output.format.displayName)"
+        do {
+            let result = try await runner.run(inputFile, to: output.format)
+            var passed: Bool
+            var details: String
+            switch output.kind {
+            case .movie(_, let codec):
+                let measured = try await VideoFixtures.measure(result)
+                let picture = try VideoFixtures.showsPattern(try await VideoFixtures.frame(of: result))
+                let expectedCodec = codec.map { $0 == .hevc ? "hvc1" : "avc1" } ?? input.keptCodec
+                passed =
+                    abs(measured.seconds - 1) < 0.1 && measured.displaySize == CGSize(width: 160, height: 120)
+                    && measured.codec == expectedCodec && measured.hasSound && picture
+                details = "\(measured), expected \(expectedCodec)"
+            case .animatedGIF:
+                let source = try #require(CGImageSourceCreateWithURL(result as CFURL, nil))
+                let first = try ImageFixtures.open(result).image
+                let picture = try VideoFixtures.showsPattern(first)
+                passed =
+                    CGImageSourceGetCount(source) == 15 && first.width == 160 && first.height == 120 && picture
+                details = "\(CGImageSourceGetCount(source)) frames, \(first.width)×\(first.height)"
+            case .still:
+                let still = try ImageFixtures.open(result).image
+                let picture = try VideoFixtures.showsPattern(still)
+                passed = still.width == 160 && still.height == 120 && picture
+                details = "\(still.width)×\(still.height)"
+            case .audio:
+                let measured = try AudioFixtures.measure(result)
+                passed = measured.isTone(seconds: 1, slack: 0.1)
+                details = "\(measured)"
+            }
+            #expect(passed, "\(pair): \(details)")
+            return passed
+        } catch {
+            Issue.record("\(pair) failed: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func writeReport(_ rows: [(String, [String])], outputs: [String]) throws {
+        guard let folder = ProcessInfo.processInfo.environment["CONVERTER_REPORT_DIR"] else { return }
+        var lines = [
+            "# Video conversion matrix",
+            "",
+            "Generated by `make reports` from `VideoMatrixTests`. Each conversion turns a one-second",
+            "160×120 clip, showing a four-colour pattern with a 440 Hz tone, into the target format.",
+            "Videos are checked for length, size, codec, sound and picture; GIFs and still frames for",
+            "size and picture; sound for length and pitch.",
+            "",
+            "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
+            "",
+            "✓ converts correctly · ✗ fails · – same format, not offered",
+            "",
+            "| From \\ To | " + outputs.joined(separator: " | ") + " |",
+            "|---|" + String(repeating: "---|", count: outputs.count),
+        ]
+        for (input, marks) in rows {
+            lines.append("| \(input) | " + marks.joined(separator: " | ") + " |")
+        }
+        lines += [
+            "",
+            "MOV and M4V keep H.264 and HEVC video as it is (re-wrapped, no quality lost) and re-encode",
+            "anything else, such as ProRes, with the chosen codec (H.264 by default). An MP4 is offered",
+            "both MP4 codecs; choosing the one it already has just copies the video.",
+        ]
+        let directory = URL(filePath: folder, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try (lines.joined(separator: "\n") + "\n").write(
+            to: directory.appending(path: "video-matrix.md"), atomically: true, encoding: .utf8)
+    }
+}

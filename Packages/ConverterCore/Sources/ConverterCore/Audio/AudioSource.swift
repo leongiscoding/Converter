@@ -2,9 +2,31 @@ import AudioToolbox
 import Foundation
 import UniformTypeIdentifiers
 
+/// Audio to be encoded: the samples, and what the writer needs to know about them.
+///
+/// Audio files (`AudioSource`) and the sound in videos (`MovieAudio`) both provide it, so one
+/// writer serves both.
+protocol AudioSamples: AnyObject {
+    var sampleRate: Double { get }
+    var channels: UInt32 { get }
+    /// About how many frames there are, for progress.
+    var frameCount: Int64 { get }
+    /// The bit depth of lossless audio, or `nil` for lossy audio.
+    var bitDepth: Int? { get }
+    var isFloat: Bool { get }
+    /// The channel layout, for surround sound.
+    var channelLayout: Data? { get }
+    /// Song details such as title and artist.
+    var tags: [String: Any] { get }
+
+    /// Reads up to `frames` frames into `buffer` as interleaved 32-bit floats. Returns how many
+    /// were read: 0 means the end.
+    func readFloats(into buffer: UnsafeMutablePointer<Float>, frames: UInt32) throws -> UInt32
+}
+
 /// An audio file opened for reading through Core Audio's `ExtAudioFile`, which decodes any
 /// format macOS supports (MP3, AAC, Apple Lossless, FLAC, WAV, AIFF, CAF) into plain samples.
-final class AudioSource {
+final class AudioSource: AudioSamples {
     let url: URL
     let file: ExtAudioFileRef
     /// How the sound is stored in the file: codec, sample rate, channels, bit depth.
@@ -65,24 +87,31 @@ final class AudioSource {
 
     var channels: UInt32 { format.mChannelsPerFrame }
     var sampleRate: Double { format.mSampleRate }
+    var bitDepth: Int? { format.bitDepth }
+    var isFloat: Bool { format.isFloat }
 
-    /// The bit depth of lossless audio (16, 20, 24 or 32), or `nil` for lossy audio such as
-    /// AAC and MP3, which has no fixed bit depth.
-    var bitDepth: Int? {
-        switch format.mFormatID {
-        case kAudioFormatLinearPCM:
-            return Int(format.mBitsPerChannel)
-        case kAudioFormatAppleLossless, kAudioFormatFLAC:
-            // Both store the original depth as a flag; FLAC uses Apple Lossless's values.
-            return [1: 16, 2: 20, 3: 24, 4: 32][format.mFormatFlags]
-        default:
-            return nil
+    /// Whether Core Audio has been told to hand over 32-bit floats yet.
+    private var decodingToFloats = false
+
+    func readFloats(into buffer: UnsafeMutablePointer<Float>, frames: UInt32) throws -> UInt32 {
+        if !decodingToFloats {
+            var client = AudioStreamBasicDescription.interleavedFloats(sampleRate: sampleRate, channels: channels)
+            try AudioWriter.check(
+                ExtAudioFileSetProperty(
+                    file, kExtAudioFileProperty_ClientDataFormat,
+                    UInt32(MemoryLayout<AudioStreamBasicDescription>.size), &client),
+                "The audio couldn't be decoded.")
+            decodingToFloats = true
         }
-    }
-
-    /// Whether the samples are stored as floating-point numbers rather than whole numbers.
-    var isFloat: Bool {
-        format.mFormatID == kAudioFormatLinearPCM && format.mFormatFlags & kAudioFormatFlagIsFloat != 0
+        var frames = frames
+        var buffers = AudioBufferList(
+            mNumberBuffers: 1,
+            mBuffers: AudioBuffer(
+                mNumberChannels: channels, mDataByteSize: frames * channels * 4, mData: UnsafeMutableRawPointer(buffer))
+        )
+        try AudioWriter.check(
+            ExtAudioFileRead(file, &frames, &buffers), "The audio couldn't be read. It may be damaged.")
+        return frames
     }
 
     /// The channel layout (which channel is left, right, centre and so on), when the file has one.
@@ -125,4 +154,34 @@ func underlyingFile(of file: ExtAudioFileRef) -> AudioFileID? {
         return nil
     }
     return audioFile
+}
+
+extension AudioStreamBasicDescription {
+    /// The bit depth of lossless audio (16, 20, 24 or 32), or `nil` for lossy audio such as
+    /// AAC and MP3, which has no fixed bit depth.
+    var bitDepth: Int? {
+        switch mFormatID {
+        case kAudioFormatLinearPCM:
+            return Int(mBitsPerChannel)
+        case kAudioFormatAppleLossless, kAudioFormatFLAC:
+            // Both store the original depth as a flag; FLAC uses Apple Lossless's values.
+            return [1: 16, 2: 20, 3: 24, 4: 32][mFormatFlags]
+        default:
+            return nil
+        }
+    }
+
+    /// Whether the samples are stored as floating-point numbers rather than whole numbers.
+    var isFloat: Bool {
+        mFormatID == kAudioFormatLinearPCM && mFormatFlags & kAudioFormatFlagIsFloat != 0
+    }
+
+    /// The plain form samples are exchanged in: 32-bit floats, channels interleaved.
+    static func interleavedFloats(sampleRate: Double, channels: UInt32) -> AudioStreamBasicDescription {
+        AudioStreamBasicDescription(
+            mSampleRate: sampleRate, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: 4 * channels, mFramesPerPacket: 1, mBytesPerFrame: 4 * channels,
+            mChannelsPerFrame: channels, mBitsPerChannel: 32, mReserved: 0)
+    }
 }

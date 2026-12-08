@@ -259,6 +259,26 @@ rotated clip stays upright; clip without audio; cancel mid-way leaves nothing be
 
 **Done when:** a mixed batch of twenty files converts with correct progress and results.
 
+**Status:** done on 2026-12-08. 12 app tests pass, including a batch of 20 (10 images to JPEG,
+10 text files to PDF). Checked by hand in the running app: Open With, the per-kind menus, the
+layout notice, conversion with progress and Show in Finder, and the Settings window. How it
+turned out:
+
+- One `Window` scene, so every file goes into the same list, and a `Settings` scene (⌘,).
+- `ConversionModel` holds everything the window shows and does, so tests drive it directly.
+  Files are grouped by kind, each kind has its own "Convert to" menu, and one Convert runs all
+  of them, two conversions at a time.
+- Files the app can't convert stay in the list with the reason. Delete or Backspace removes
+  selected files from the list, never from the disk.
+- Dock drops and Open With arrive through `AppDelegate.application(_:open:)`. The app is
+  registered for images, video, audio, text, PDF and Word files as an "Alternate" handler, so
+  it is offered but never becomes the default app.
+- Settings are saved with `@AppStorage` and turned into `ConversionOptions` by `AppSettings`.
+
+Not checked yet: dragging from Finder onto the window and onto the Dock icon (the Dock goes
+through the same code as Open With, which was checked), light mode, and VoiceOver. These fit
+the Phase 9 hardening pass.
+
 ### Phase 7: The convert wheel
 
 **Goal:** drag files anywhere, tap a key, drop on a format.

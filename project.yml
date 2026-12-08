@@ -27,6 +27,26 @@ targets:
     sources: [App]
     dependencies:
       - package: ConverterCore
+    # Merged with the Info.plist Xcode generates. The document types let files be dropped on the
+    # Dock icon and opened with Open With. "Alternate" means Converter is offered, never made the
+    # default app for these files.
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Converter
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Convertible File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.image
+              - public.movie
+              - public.audio
+              - public.text
+              - com.adobe.pdf
+              - org.openxmlformats.wordprocessingml.document
+              - com.microsoft.word.doc
+              - org.oasis-open.opendocument.text
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.converter.app

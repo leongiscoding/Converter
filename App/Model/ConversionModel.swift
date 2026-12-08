@@ -1,0 +1,298 @@
+import ConverterCore
+import Foundation
+import Observation
+import UniformTypeIdentifiers
+
+/// Everything the main window shows and does, kept apart from the views so tests can drive it
+/// without clicking.
+///
+/// Files are grouped by kind (images, documents, audio and so on). Each group has its own
+/// "Convert to" choice, because a photo and a song have no format in common. One Convert runs
+/// every group.
+@MainActor
+@Observable
+final class ConversionModel {
+    /// Where a file is in its conversion.
+    enum Status: Equatable {
+        case waiting
+        /// Converting, with progress from 0 to 1.
+        case converting(Double)
+        /// Finished; the result is at this address.
+        case done(URL)
+        /// Failed, with a message for the person.
+        case failed(String)
+        case cancelled
+    }
+
+    /// One file in the list.
+    struct Item: Identifiable, Equatable {
+        let id = UUID()
+        let url: URL
+        /// The file, ready to convert, or `nil` if it can't be converted.
+        let input: InputFile?
+        /// Why the file can't be converted, if it can't.
+        let problem: String?
+        /// A description such as "PNG image".
+        let typeName: String
+        /// The size in bytes, if known.
+        let size: Int64?
+        var status: Status = .waiting
+
+        var name: String { url.lastPathComponent }
+        var family: FileFamily? { problem == nil ? input?.family : nil }
+    }
+
+    /// The files of one kind, and the formats they can all become.
+    struct Group: Identifiable, Equatable {
+        let family: FileFamily
+        let items: [Item]
+        let formats: [OutputFormat]
+        var id: FileFamily { family }
+    }
+
+    /// How many conversions run at the same time. Big videos use a lot of the computer, so a
+    /// few at a time finishes a batch sooner than all at once.
+    static let simultaneousJobs = 2
+
+    private(set) var items: [Item] = []
+    private(set) var isConverting = false
+    /// The chosen format for each kind of file.
+    private var choices: [FileFamily: OutputFormat] = [:]
+
+    @ObservationIgnored let runner: JobRunner
+    /// Reads the current settings when a conversion starts.
+    @ObservationIgnored private let options: () -> ConversionOptions
+    @ObservationIgnored private var work: Task<Void, Never>?
+
+    init(
+        runner: JobRunner = JobRunner(registry: .standard),
+        options: @escaping () -> ConversionOptions = { AppSettings.options() }
+    ) {
+        self.runner = runner
+        self.options = options
+    }
+
+    // MARK: - Adding and removing files
+
+    /// Adds files to the list, skipping ones already in it.
+    func add(_ urls: [URL]) {
+        let known = Set(items.map(\.url.standardizedFileURL))
+        for url in urls where !known.contains(url.standardizedFileURL) {
+            items.append(makeItem(for: url))
+        }
+    }
+
+    func remove(_ ids: Set<Item.ID>) {
+        guard !isConverting else { return }
+        items.removeAll { ids.contains($0.id) }
+    }
+
+    func clear() {
+        guard !isConverting else { return }
+        items.removeAll()
+    }
+
+    private func makeItem(for url: URL) -> Item {
+        let values = try? url.resourceValues(forKeys: [.contentTypeKey, .fileSizeKey])
+        let typeName = values?.contentType?.localizedDescription ?? url.pathExtension.uppercased()
+        let size = values?.fileSize.map(Int64.init)
+        do {
+            let input = try InputFile(url: url)
+            let convertible =
+                !runner.registry.outputFormats(for: input).isEmpty
+                || !runner.registry.combinedFormats(for: [input, input]).isEmpty
+            let problem = convertible ? nil : "This kind of file can't be converted."
+            return Item(url: url, input: input, problem: problem, typeName: typeName, size: size)
+        } catch {
+            return Item(url: url, input: nil, problem: error.localizedDescription, typeName: typeName, size: size)
+        }
+    }
+
+    // MARK: - Groups and choices
+
+    /// The files that can be converted, grouped by kind, in the order kinds first appear.
+    var groups: [Group] {
+        var order: [FileFamily] = []
+        var byFamily: [FileFamily: [Item]] = [:]
+        for item in items {
+            guard let family = item.family else { continue }
+            if byFamily[family] == nil { order.append(family) }
+            byFamily[family, default: []].append(item)
+        }
+        return order.map { family in
+            let members = byFamily[family] ?? []
+            return Group(family: family, items: members, formats: formats(for: members))
+        }
+    }
+
+    /// The formats every one of `items` can become, plus "Combined PDF" and the like for two or
+    /// more files.
+    private func formats(for items: [Item]) -> [OutputFormat] {
+        let inputs = items.compactMap(\.input)
+        var formats = runner.registry.commonOutputFormats(for: inputs)
+        if inputs.count > 1 {
+            formats += runner.registry.combinedFormats(for: inputs)
+        }
+        return formats
+    }
+
+    /// The format chosen for `group`: the one picked, or the first offered.
+    func chosenFormat(for group: Group) -> OutputFormat? {
+        if let choice = choices[group.family], group.formats.contains(choice) {
+            return choice
+        }
+        return group.formats.first
+    }
+
+    func choose(_ format: OutputFormat, for family: FileFamily) {
+        choices[family] = format
+    }
+
+    /// Whether the layout notice should show: Word, old Word and OpenDocument files can lose
+    /// complex layout, and the conversion itself won't say so (PLAN.md, decision 6).
+    var showsLayoutNotice: Bool {
+        items.contains { item in
+            guard item.family == .document, let type = item.input?.contentType else { return false }
+            return Self.layoutSensitiveTypes.contains { type.conforms(to: $0) }
+        }
+    }
+
+    static let layoutNotice = "Complex layouts like columns, headers and footnotes may be simplified."
+
+    private static let layoutSensitiveTypes = [
+        "org.openxmlformats.wordprocessingml.document", "com.microsoft.word.doc", "org.oasis-open.opendocument.text",
+    ].compactMap { UTType($0) }
+
+    var canConvert: Bool {
+        !isConverting && groups.contains { chosenFormat(for: $0) != nil }
+    }
+
+    // MARK: - Converting
+
+    /// One piece of work: a file to convert, or several files to combine into one.
+    private struct Job: Sendable {
+        let ids: [Item.ID]
+        let inputs: [InputFile]
+        let format: OutputFormat
+        let combines: Bool
+    }
+
+    /// Converts every file that can be converted, with each group's chosen format.
+    func convert() {
+        guard canConvert else { return }
+        let jobs = makeJobs()
+        let ids = Set(jobs.flatMap(\.ids))
+        for index in items.indices where ids.contains(items[index].id) {
+            items[index].status = .waiting
+        }
+        isConverting = true
+        let runner = runner
+        let options = options()
+
+        work = Task {
+            await withTaskGroup(of: Void.self) { tasks in
+                var queue = jobs.makeIterator()
+                for _ in 0..<Self.simultaneousJobs {
+                    guard let job = queue.next() else { break }
+                    tasks.addTask { await self.run(job, runner: runner, options: options) }
+                }
+                // Start the next job each time one finishes, unless the person cancelled.
+                while await tasks.next() != nil {
+                    guard !Task.isCancelled, let job = queue.next() else { continue }
+                    tasks.addTask { await self.run(job, runner: runner, options: options) }
+                }
+            }
+            for index in items.indices where items[index].status == .waiting && ids.contains(items[index].id) {
+                items[index].status = .cancelled
+            }
+            isConverting = false
+        }
+    }
+
+    /// Stops the conversions in progress, and doesn't start the rest.
+    func cancel() {
+        work?.cancel()
+    }
+
+    /// Waits until the current conversions have finished. Used by tests.
+    func waitUntilFinished() async {
+        await work?.value
+    }
+
+    private func makeJobs() -> [Job] {
+        groups.flatMap { group -> [Job] in
+            guard let format = chosenFormat(for: group) else { return [] }
+            let inputs = group.items.compactMap(\.input)
+            if runner.registry.combinedFormats(for: inputs).contains(format) {
+                return [Job(ids: group.items.map(\.id), inputs: inputs, format: format, combines: true)]
+            }
+            return group.items.compactMap { item in
+                item.input.map { Job(ids: [item.id], inputs: [$0], format: format, combines: false) }
+            }
+        }
+    }
+
+    private func run(_ job: Job, runner: JobRunner, options: ConversionOptions) async {
+        setStatus(.converting(0), for: job.ids)
+        let ids = job.ids
+        // Progress arrives on other threads; hand it to the main actor, where the window lives.
+        let progress: ProgressHandler = { [weak self] fraction in
+            Task { @MainActor in self?.advance(ids, to: fraction) }
+        }
+        do {
+            let result =
+                if job.combines {
+                    try await runner.combine(job.inputs, to: job.format, options: options, progress: progress)
+                } else {
+                    try await runner.run(job.inputs[0], to: job.format, options: options, progress: progress)
+                }
+            setStatus(.done(result), for: ids)
+        } catch ConversionError.cancelled {
+            setStatus(.cancelled, for: ids)
+        } catch {
+            setStatus(.failed(error.localizedDescription), for: ids)
+        }
+    }
+
+    private func setStatus(_ status: Status, for ids: [Item.ID]) {
+        for index in items.indices where ids.contains(items[index].id) {
+            items[index].status = status
+        }
+    }
+
+    /// Moves progress forward. Updates can arrive out of order, or after the job has finished,
+    /// so progress only ever grows, and only while converting.
+    private func advance(_ ids: [Item.ID], to fraction: Double) {
+        for index in items.indices where ids.contains(items[index].id) {
+            if case .converting(let current) = items[index].status, fraction > current {
+                items[index].status = .converting(fraction)
+            }
+        }
+    }
+}
+
+extension FileFamily {
+    /// How a group of this kind is named in the window, such as "3 images".
+    func describe(count: Int) -> String {
+        let (one, many) =
+            switch self {
+            case .image: ("image", "images")
+            case .video: ("video", "videos")
+            case .audio: ("audio file", "audio files")
+            case .document: ("document", "documents")
+            case .pdf: ("PDF", "PDFs")
+            }
+        return "\(count) \(count == 1 ? one : many)"
+    }
+
+    /// The heading for formats of this kind in the "Convert to" menu.
+    var menuHeading: String {
+        switch self {
+        case .image: "Images"
+        case .video: "Video"
+        case .audio: "Audio"
+        case .document: "Documents"
+        case .pdf: "PDF"
+        }
+    }
+}

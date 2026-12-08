@@ -8,8 +8,16 @@ converted copy next to the original.
 - No network code. Files never leave the Mac.
 - Never overwrites or changes the original file.
 
-Status: in development, Phase 5 of 10 done (video). The conversion engine is complete; the app
-window comes next. See [PLAN.md](PLAN.md) for the
+Status: in development, Phase 6 of 10 done (the app window). Drop files in, choose a format
+for each kind of file, convert. The convert wheel comes next.
+
+## Running it
+
+```bash
+make run
+```
+
+Settings are under Converter › Settings… (⌘,). See [PLAN.md](PLAN.md) for the
 phase-by-phase build plan, and [docs/reports](docs/reports) for which conversions are tested.
 
 ## Requirements

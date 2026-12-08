@@ -19,7 +19,7 @@ SWIFT_FILES := App AppTests $(CORE)/Package.swift $(CORE)/Sources $(CORE)/Tests
 # Compiler warnings fail the engine build, as they do the app's (project.yml).
 STRICT      := -Xswiftc -warnings-as-errors
 
-.PHONY: core core-test reports project app app-test run test lint format check install uninstall clean
+.PHONY: core core-test reports project app app-test run test lint format check install uninstall dmg clean
 
 # Builds the engine.
 core:
@@ -78,6 +78,10 @@ install: project
 	cp -R "$(RELEASE_APP)" "$(INSTALL_DIR)/"
 	open "$(INSTALLED_APP)"
 	@echo "Installed $(INSTALLED_APP)"
+
+# Makes .build/dist/Converter-<version>.dmg for sharing (see scripts/make-dmg.sh for signing).
+dmg:
+	./scripts/make-dmg.sh
 
 # Quits Converter, removes its login item, then deletes the app and its settings.
 uninstall:

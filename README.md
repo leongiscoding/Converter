@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="128" alt="Converter's icon: a glass ring of coloured slices around two arrows circling a document">
+
 # Converter
 
 A small, offline file converter for macOS. Drop files in, pick a format, get a
@@ -28,6 +30,8 @@ Results are saved next to the original. Nothing is overwritten and nothing leave
 
 ## Installing and uninstalling
 
+**On this Mac, from the source:**
+
 ```bash
 make install
 ```
@@ -43,7 +47,22 @@ Quits Converter, removes its login item, and deletes the app and its settings.
 
 To try a development build without installing, run `make run`.
 
+**To share it, as a DMG:**
+
+```bash
+make dmg
+```
+
+Makes `.build/dist/Converter-<version>.dmg` and a `.sha256` checksum file to publish with it.
+Whoever opens the DMG drags Converter onto the Applications shortcut.
+
+The DMG is signed "ad hoc", not with an Apple Developer ID, so on another Mac the first launch is
+blocked. To open it there: try to open Converter once, then go to System Settings › Privacy &
+Security and click **Open Anyway**. With a paid Apple Developer Program membership the script
+signs and notarizes instead, so it opens anywhere without that step; see the notes at the top of
+[scripts/make-dmg.sh](scripts/make-dmg.sh).
+
 ## Requirements
 
-- macOS 14 or later
+- macOS 14 or later, on Apple silicon
 - Xcode 16 or later (to build)

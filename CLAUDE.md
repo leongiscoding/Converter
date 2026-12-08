@@ -9,7 +9,8 @@ agreed decisions. Read it before starting work, and keep it current when a decis
 - `Packages/ConverterCore/`: the engine, a Swift package with no UI and no network code. It
   imports AppKit only for Apple's text system (documents). HTML import must run on the main
   actor, and every HTML page goes through `HTMLSanitizer` first.
-- `App/`, `AppTests/`: the SwiftUI app and its tests.
+- `App/`, `AppTests/`: the SwiftUI app and its tests. `App/AppIcon.icon` is the icon, in Icon
+  Composer's format; open it in Icon Composer (inside Xcode) to edit it.
 - `project.yml`: the source of truth for the Xcode project. `Converter.xcodeproj` is generated
   from it by XcodeGen and is not committed. Change settings here, never in Xcode's interface.
 
@@ -29,11 +30,12 @@ is the Command Line Tools. Always build through `make`, or set `DEVELOPER_DIR` t
 | `make reports` | Run the format matrix tests and rewrite `docs/reports/*.md`. Run it when a phase adds or changes formats, and commit the result. |
 | `make run` | Build and launch the app. |
 | `make install` / `make uninstall` | Put an optimised build in /Applications, or remove it with its login item and settings. |
+| `make dmg` | Make `.build/dist/Converter-<version>.dmg` and its `.sha256` for sharing (`scripts/make-dmg.sh`; ad hoc unless signing variables are set). |
+| `make clean` | Delete build output and the generated project. |
 
 To look at the convert wheel without a drag: launch the built app with
 `--show-wheel <file> [slice]` (for example `open -n <Converter.app> --args --show-wheel photo.heic 1`).
 Window captures show its glass flat on white; judge the look on the real screen.
-| `make clean` | Delete build output and the generated project. |
 
 Lint: `make lint`. Type check: `make test` (compiler warnings are errors in both the engine and
 the app).

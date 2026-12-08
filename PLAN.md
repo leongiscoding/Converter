@@ -414,6 +414,21 @@ or a partial file.
 
 ### Phase 10: Packaging
 
+**Partly done early, on 2026-12-08:** the app icon and the DMG, at the user's request.
+
+- Icon: `App/AppIcon.icon`, in Icon Composer's format, drawn from scratch. A Liquid Glass ring of
+  six coloured slices (the convert wheel) around white arrows circling a document, on indigo.
+  Xcode builds it into `Assets.car` (Liquid Glass, macOS 26+) and `AppIcon.icns` (older macOS).
+  XcodeGen mislabels `.icon` folders, so `project.yml` corrects the label after each generate.
+- DMG: `make dmg` runs `scripts/make-dmg.sh`, which builds Release, packs the app with an
+  Applications shortcut using `hdiutil`, verifies it and writes a SHA-256 file. Signed ad hoc
+  for now (decision 8). Setting `CONVERTER_SIGNING_IDENTITY` and `CONVERTER_NOTARY_PROFILE`
+  switches it to Developer ID signing and notarization; that path is written but untested.
+- The build is Apple silicon only (arm64).
+- Still to do in this phase: the README's full format list and known limits.
+
+The original plan for this phase:
+
 **Goal:** an app you can keep in `/Applications`.
 
 - App icon and name.
@@ -448,10 +463,11 @@ Agreed on 2026-12-08.
 | 1 | **Where results are saved.** | Next to the original. The app is unsandboxed with hardened runtime, because a sandboxed app can only save to a folder the user picks. |
 | 2 | **How the Xcode project is created.** | XcodeGen, a build-time tool installed with Homebrew and not shipped in the app, so the project is a small readable text file. |
 | 3 | **Minimum macOS version.** | macOS 14, which keeps the SwiftUI code simpler. |
-| 4 | **App name.** | "Converter" as the working name. The final name is chosen in Phase 10. |
+| 4 | **App name.** | "Converter", confirmed on 2026-12-08 as the final name. |
 | 5 | **Convert wheel.** | Added on 2026-12-08: a single Convert ring opened by tapping a key during a file drag, like Swivel's. The app therefore also runs in the menu bar. |
 | 6 | **Complex Word layouts.** | Agreed on 2026-12-08: accept the text system's limits rather than bundle an office suite, and show a layout notice for Word and OpenDocument files (Phase 6). |
 | 7 | **More formats, still no third-party code.** | Agreed on 2026-12-08 after comparing with Tangerine: keep rule 4, and add the formats Apple's frameworks can handle as Phase 8, after the app. MP3 and WebP output, MKV, WebM, WMV, WMA, Pages and PowerPoint stay out, because they would need third-party code. |
+| 8 | **Signing.** | Agreed on 2026-12-08: an ad-hoc signed DMG for now, since there's no Apple Developer Program membership. Other Macs need Open Anyway on first launch. The DMG script already supports Developer ID signing and notarization for later. |
 
 ## 7. Known limits
 

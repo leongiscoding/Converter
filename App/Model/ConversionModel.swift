@@ -60,9 +60,10 @@ final class ConversionModel {
     private var choices: [FileFamily: OutputFormat] = [:]
 
     @ObservationIgnored let runner: JobRunner
+    /// Told about failed conversions that asked to be reported: the file's name and the reason.
+    @ObservationIgnored var onFailure: (String, String) -> Void = { _, _ in }
     /// Reads the current settings when a conversion starts.
     @ObservationIgnored private let options: () -> ConversionOptions
-    @ObservationIgnored private var work: Task<Void, Never>?
 
     init(
         runner: JobRunner = JobRunner(registry: .standard),
@@ -175,48 +176,113 @@ final class ConversionModel {
         let inputs: [InputFile]
         let format: OutputFormat
         let combines: Bool
+        /// Conversions started from the wheel report failures as a notification, because the
+        /// window may not be on screen.
+        var notifiesOnFailure = false
     }
 
     /// Converts every file that can be converted, with each group's chosen format.
     func convert() {
         guard canConvert else { return }
-        let jobs = makeJobs()
-        let ids = Set(jobs.flatMap(\.ids))
-        for index in items.indices where ids.contains(items[index].id) {
-            items[index].status = .waiting
-        }
-        isConverting = true
-        let runner = runner
-        let options = options()
+        enqueue(makeJobs())
+    }
 
-        work = Task {
-            await withTaskGroup(of: Void.self) { tasks in
-                var queue = jobs.makeIterator()
-                for _ in 0..<Self.simultaneousJobs {
-                    guard let job = queue.next() else { break }
-                    tasks.addTask { await self.run(job, runner: runner, options: options) }
-                }
-                // Start the next job each time one finishes, unless the person cancelled.
-                while await tasks.next() != nil {
-                    guard !Task.isCancelled, let job = queue.next() else { continue }
-                    tasks.addTask { await self.run(job, runner: runner, options: options) }
-                }
-            }
-            for index in items.indices where items[index].status == .waiting && ids.contains(items[index].id) {
-                items[index].status = .cancelled
-            }
-            isConverting = false
+    /// Converts `urls` to `format`, adding them to the list first. Used by the convert wheel, so
+    /// it works while other conversions are running.
+    func convert(_ urls: [URL], to format: OutputFormat, notifyOnFailure: Bool = false) {
+        add(urls)
+        let wanted = Set(urls.map(\.standardizedFileURL))
+        let chosen = items.filter { wanted.contains($0.url.standardizedFileURL) && $0.family != nil }
+        let inputs = chosen.compactMap(\.input)
+        guard !inputs.isEmpty else { return }
+        if runner.registry.combinedFormats(for: inputs).contains(format) {
+            enqueue([
+                Job(
+                    ids: chosen.map(\.id), inputs: inputs, format: format, combines: true,
+                    notifiesOnFailure: notifyOnFailure)
+            ])
+        } else {
+            enqueue(
+                chosen.compactMap { item in
+                    item.input.map {
+                        Job(
+                            ids: [item.id], inputs: [$0], format: format, combines: false,
+                            notifiesOnFailure: notifyOnFailure)
+                    }
+                })
         }
     }
 
-    /// Stops the conversions in progress, and doesn't start the rest.
+    /// Stops the conversions in progress, and doesn't start the waiting ones.
     func cancel() {
-        work?.cancel()
+        let waiting = pending.flatMap(\.ids)
+        pending.removeAll()
+        setStatus(.cancelled, for: waiting)
+        for task in running.values {
+            task.cancel()
+        }
+        updateConverting()
     }
 
-    /// Waits until the current conversions have finished. Used by tests.
+    /// Waits until every conversion has finished. Used by tests.
     func waitUntilFinished() async {
-        await work?.value
+        while isConverting {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// How many files are waiting or converting, for the menu bar.
+    var activeCount: Int {
+        items.filter { item in
+            switch item.status {
+            case .waiting: pending.contains { $0.ids.contains(item.id) }
+            case .converting: true
+            default: false
+            }
+        }
+        .count
+    }
+
+    // MARK: - The queue
+
+    /// Jobs not started yet, in order.
+    @ObservationIgnored private var pending: [Job] = []
+    /// Jobs in progress, by the job's first file, so Cancel can stop them.
+    @ObservationIgnored private var running: [Item.ID: Task<Void, Never>] = [:]
+    /// Settings are read when a batch is queued, so a batch uses one set of settings throughout.
+    @ObservationIgnored private var jobOptions: [Item.ID: ConversionOptions] = [:]
+
+    private func enqueue(_ jobs: [Job]) {
+        guard !jobs.isEmpty else { return }
+        let options = options()
+        for job in jobs {
+            setStatus(.waiting, for: job.ids)
+            if let first = job.ids.first {
+                jobOptions[first] = options
+            }
+        }
+        pending += jobs
+        startWaitingJobs()
+    }
+
+    /// Starts waiting jobs until `simultaneousJobs` are running.
+    private func startWaitingJobs() {
+        while running.count < Self.simultaneousJobs, !pending.isEmpty {
+            let job = pending.removeFirst()
+            guard let key = job.ids.first else { continue }
+            let options = jobOptions.removeValue(forKey: key) ?? ConversionOptions()
+            let runner = runner
+            running[key] = Task {
+                await self.run(job, runner: runner, options: options)
+                self.running[key] = nil
+                self.startWaitingJobs()
+            }
+        }
+        updateConverting()
+    }
+
+    private func updateConverting() {
+        isConverting = !running.isEmpty || !pending.isEmpty
     }
 
     private func makeJobs() -> [Job] {
@@ -251,6 +317,9 @@ final class ConversionModel {
             setStatus(.cancelled, for: ids)
         } catch {
             setStatus(.failed(error.localizedDescription), for: ids)
+            if job.notifiesOnFailure {
+                onFailure(job.inputs.first?.url.lastPathComponent ?? "A file", error.localizedDescription)
+            }
         }
     }
 

@@ -14,9 +14,39 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.keepMetadata) private var keepMetadata = defaults.keepMetadata
     @AppStorage(SettingsKey.paperSize) private var paperSize = defaults.paperSize
     @AppStorage(SettingsKey.pageResolution) private var pageResolution = defaults.pageResolution
+    @AppStorage(SettingsKey.wheelEnabled) private var wheelEnabled = true
+    @AppStorage(SettingsKey.wheelKey) private var wheelKey = TriggerKey.shift
+    @State private var launchAtLogin = LoginItem.isEnabled
+    @State private var loginProblem: String?
 
     var body: some View {
         Form {
+            Section("Convert Wheel") {
+                Toggle("Open the wheel while dragging files", isOn: $wheelEnabled)
+                Picker("Key to tap", selection: $wheelKey) {
+                    ForEach(TriggerKey.allCases) { key in
+                        Text(key.name).tag(key)
+                    }
+                }
+                .disabled(!wheelEnabled)
+                Text(
+                    "Start dragging files in Finder, then tap the key to choose a format. A key already held "
+                        + "when the drag starts doesn't count, so ordinary drags work as before."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                Toggle("Launch Converter at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in
+                        loginProblem = LoginItem.set(enabled)
+                        launchAtLogin = LoginItem.isEnabled
+                    }
+                if let loginProblem {
+                    Text(loginProblem)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+
             Section("Images") {
                 LabeledContent("Quality") {
                     HStack {

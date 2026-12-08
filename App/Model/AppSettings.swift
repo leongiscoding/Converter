@@ -10,6 +10,8 @@ enum SettingsKey {
     static let keepMetadata = "keepMetadata"
     static let paperSize = "paperSize"
     static let pageResolution = "pageResolution"
+    static let wheelEnabled = "wheelEnabled"
+    static let wheelKey = "wheelKey"
 }
 
 /// Turns the saved settings into the engine's `ConversionOptions`.
@@ -24,5 +26,12 @@ enum AppSettings {
             keepMetadata: defaults.object(forKey: SettingsKey.keepMetadata) as? Bool ?? base.keepMetadata,
             paperSize: defaults.string(forKey: SettingsKey.paperSize).flatMap(PaperSize.init) ?? base.paperSize,
             pageResolution: defaults.object(forKey: SettingsKey.pageResolution) as? Int ?? base.pageResolution)
+    }
+
+    /// The key that opens the convert wheel, or `nil` if the wheel is turned off.
+    static func wheelKey(from defaults: UserDefaults = .standard) -> TriggerKey? {
+        let enabled = defaults.object(forKey: SettingsKey.wheelEnabled) as? Bool ?? true
+        guard enabled else { return nil }
+        return defaults.string(forKey: SettingsKey.wheelKey).flatMap(TriggerKey.init) ?? .shift
     }
 }

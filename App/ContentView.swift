@@ -1,3 +1,4 @@
+import AppKit
 import ConverterCore
 import SwiftUI
 
@@ -19,6 +20,10 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 420)
+        // With the window open, Converter is an ordinary app with a Dock icon. Closed, it carries
+        // on in the menu bar only, ready for the wheel, like other menu bar utilities.
+        .onAppear { NSApp.setActivationPolicy(.regular) }
+        .onDisappear { NSApp.setActivationPolicy(.accessory) }
         .dropDestination(for: URL.self) { urls, _ in
             model.add(urls)
             return true

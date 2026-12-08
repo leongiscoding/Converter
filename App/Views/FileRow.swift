@@ -38,6 +38,9 @@ struct FileRow: View {
         if case .failed(let message) = item.status {
             return message
         }
+        if case .done(let result) = item.status {
+            return "Saved as \(result.lastPathComponent)"
+        }
         let size = item.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
         return [item.typeName, size].compactMap(\.self).joined(separator: " · ")
     }

@@ -28,6 +28,11 @@ is the Command Line Tools. Always build through `make`, or set `DEVELOPER_DIR` t
 | `make check` | `lint` then `test`: everything that must pass. |
 | `make reports` | Run the format matrix tests and rewrite `docs/reports/*.md`. Run it when a phase adds or changes formats, and commit the result. |
 | `make run` | Build and launch the app. |
+| `make install` / `make uninstall` | Put an optimised build in /Applications, or remove it with its login item and settings. |
+
+To look at the convert wheel without a drag: launch the built app with
+`--show-wheel <file> [slice]` (for example `open -n <Converter.app> --args --show-wheel photo.heic 1`).
+Window captures show its glass flat on white; judge the look on the real screen.
 | `make clean` | Delete build output and the generated project. |
 
 Lint: `make lint`. Type check: `make test` (compiler warnings are errors in both the engine and

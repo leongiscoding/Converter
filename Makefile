@@ -19,7 +19,7 @@ SWIFT_FILES := App AppTests $(CORE)/Package.swift $(CORE)/Sources $(CORE)/Tests
 # Compiler warnings fail the engine build, as they do the app's (project.yml).
 STRICT      := -Xswiftc -warnings-as-errors
 
-.PHONY: core core-test reports project app app-test run test lint format check clean
+.PHONY: core core-test reports project app app-test run test lint format check install uninstall clean
 
 # Builds the engine.
 core:
@@ -63,6 +63,29 @@ format:
 
 # Everything that must pass before a commit or the end of a phase.
 check: lint test
+
+# --- Installing on this Mac ----------------------------------------------------
+INSTALL_DIR   ?= /Applications
+RELEASE_APP   := $(APP_BUILD)/Build/Products/Release/Converter.app
+INSTALLED_APP := $(INSTALL_DIR)/Converter.app
+
+# Builds an optimised copy, puts it in /Applications (replacing an older one) and opens it.
+install: project
+	@set -o pipefail; xcodebuild -project Converter.xcodeproj -scheme Converter -configuration Release \
+		-derivedDataPath $(APP_BUILD) build 2>&1 | $(SUMMARY)
+	-@pkill -x Converter; sleep 0.5
+	rm -rf "$(INSTALLED_APP)"
+	cp -R "$(RELEASE_APP)" "$(INSTALL_DIR)/"
+	open "$(INSTALLED_APP)"
+	@echo "Installed $(INSTALLED_APP)"
+
+# Quits Converter, removes its login item, then deletes the app and its settings.
+uninstall:
+	-@pkill -x Converter; sleep 0.5
+	-@[ -x "$(INSTALLED_APP)/Contents/MacOS/Converter" ] && "$(INSTALLED_APP)/Contents/MacOS/Converter" --remove-login-item
+	rm -rf "$(INSTALLED_APP)"
+	-@defaults delete local.converter.app 2>/dev/null
+	@echo "Converter is uninstalled."
 
 clean:
 	rm -rf "$(BUILD_ROOT)" Converter.xcodeproj

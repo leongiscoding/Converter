@@ -71,3 +71,21 @@ struct SlowConverter: Converter {
 func fileNames(in folder: URL) throws -> [String] {
     try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).sorted()
 }
+
+/// A converter that offers twelve made-up formats for text files, to fill more than one ring.
+struct ManyFormatsConverter: Converter {
+    static let formats = (1...12).map {
+        OutputFormat(id: "many-\($0)", displayName: "Format \($0)", fileExtension: "f\($0)", family: .document)
+    }
+
+    func outputFormats(for input: InputFile) -> [OutputFormat] {
+        input.contentType.conforms(to: .plainText) ? Self.formats : []
+    }
+
+    func convert(
+        _ input: InputFile, to format: OutputFormat, options: ConversionOptions, destination: URL,
+        progress: @escaping ProgressHandler
+    ) async throws {
+        try FileManager.default.copyItem(at: input.url, to: destination)
+    }
+}

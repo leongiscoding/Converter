@@ -319,6 +319,54 @@ as fallbacks if it breaks.
 **Done when:** dragging a HEIC photo from Finder, tapping Shift and dropping on JPEG saves the
 JPEG next to the original, and a plain Shift-drag in Finder is unaffected.
 
+**Status:** done on 2026-12-08. Tried for real: a file dragged in Finder, Shift tapped, dropped
+on JPEG, converted (confirmed by the user and in the app's list). 20 new app tests cover the
+tap rules, slice hit-testing on every ring size, the More ring, the centre text, mixed drags,
+wheel drops while other conversions run, and drawing in light and dark mode. How it turned out:
+
+- `DragTrigger` holds the rules and nothing else, so they're tested with made-up snapshots.
+  `DragWatcher` feeds it: a global mouse-down monitor starts a 60-a-second check that runs only
+  while the button is held, reading the drag clipboard's change count, the mouse button and the
+  key. No permission is asked for.
+- Only modifier keys can trigger the wheel (Shift, Control, Option, Command), because reading
+  other keys needs Input Monitoring. The key and an on/off switch are in Settings.
+- The first ring holds the first seven formats in the engine's order; with nine or more, the
+  rest go under More ›, which opens after resting on it for about half a second. "Favourite
+  formats" chosen by the user are not built; the engine's order puts the common ones first.
+- The wheel is drawn in Liquid Glass on macOS 26 and later (`glassEffect` in a
+  `GlassEffectContainer`), with the regular frosted material on macOS 14 and 15. The slice under
+  the pointer slides out and takes the accent colour; Force Touch trackpads give a light tap
+  between slices. The centre shows the dragged file's icon and the result's name.
+- Escape ends the drag in macOS itself, which closes the wheel. Moving off the wheel closes it.
+- Found in use, after the Liquid Glass redesign: macOS passes the pointer and drags through
+  see-through parts of a window, and glass is mostly see-through. Drags slipped off the wheel
+  onto the window behind: the cursor flickered between "+" and "not allowed", the wheel heard
+  "drag left" several times a second and closed, and drops went astray. Fixed by setting
+  `ignoresMouseEvents = false` on the panel and drawing a 1% disc over the wheel; the log then
+  showed no false "left" reports. Two safeguards stay: the wheel checks where the pointer
+  really is before closing, and it waits 0.4 s after the button comes up so the drop always
+  arrives before it hides (otherwise a drop could fall through to Finder behind it).
+- Opens, drops, closes and ignored reports go to the system log (subsystem
+  `local.converter.app`; read it with `/usr/bin/log`, since zsh has its own `log`).
+- Finished rows in the window say "Saved as <name>", so results are easy to find.
+- Quitting, as asked for on 2026-12-08: ⌘Q (shown as "Close and Keep Running") and Quit in the
+  Dock close the windows and keep Converter running, so the wheel stays ready. It stops fully
+  from "Quit Converter" in the menu bar menu or ⌥⌘Q, and whenever macOS logs out, restarts or
+  shuts down (those quits carry a reason, 'why?', which ⌘Q's doesn't).
+- Background: closing the window switches Converter to a menu-bar-only app (no Dock icon,
+  `NSApp.setActivationPolicy(.accessory)`); opening it switches back. Automatic termination is
+  turned off, because macOS may otherwise quietly quit a windowless app and stop the wheel.
+- The app keeps running in the menu bar after the window closes, shows how many files are
+  converting, and can start at login (`SMAppService`). Failed wheel conversions post a
+  notification.
+- `make install` and `make uninstall` put an optimised build in /Applications and take it out
+  again (app, login item and settings).
+- `Converter --show-wheel <file> [slice]` shows the wheel without a drag, for checking its look.
+
+Not checked by hand yet: that a plain Shift-drag in Finder is unaffected (covered by the rule
+tests), Escape, the More ring with a real video file, light mode, notifications, launch at login
+and `make install`.
+
 ### Phase 8: More formats
 
 **Goal:** close most of the gap with converters such as Tangerine, using only Apple's

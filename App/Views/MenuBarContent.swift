@@ -45,11 +45,17 @@ struct MenuBarContent: View {
 /// "template" image. While files convert, the slices light up one by one as progress.
 struct MenuBarIcon: View {
     let model: ConversionModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let progress = model.overallProgress
         Image(nsImage: MenuBarGlyph.image(litSlices: MenuBarGlyph.litSlices(for: progress)))
             .accessibilityLabel(progress.map { "Converter, converting, \(Int($0 * 100)) percent" } ?? "Converter")
+            // The icon is always on screen, so it lends the app SwiftUI's "open window" action,
+            // for when the wheel needs the window while it's closed.
+            .onAppear {
+                AppDelegate.current?.openMainWindow = { openWindow(id: "main") }
+            }
     }
 }
 

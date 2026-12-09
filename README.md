@@ -54,7 +54,7 @@ Requires **macOS 14 or later on Apple silicon** (M1 or newer).
 | Documents: TXT, Markdown, RTF, HTML, Word (DOCX, DOC), OpenDocument (ODT) | TXT, Markdown, RTF, HTML, DOCX, ODT, PDF |
 | PDF | Text, Word (DOCX), RTF or Markdown, or PNG, JPEG, HEIC or TIFF images of its pages |
 | Audio: M4A, AAC, WAV, AIFF, FLAC, CAF, Ogg (Opus), MP3 | M4A (AAC or Lossless), WAV, AIFF, FLAC, CAF, Ogg (Opus) |
-| Video: MP4, MOV, M4V | MP4 (H.264 or HEVC), MOV, M4V, animated GIF, a still frame, or the sound alone |
+| Video: MP4, MOV, M4V | MP4 (H.264 or HEVC), MOV, M4V, animated GIF of up to 6 seconds (from the start, or a part you trim), a still frame, or the sound alone |
 | Subtitles: SRT, WebVTT | SRT, WebVTT, or plain text with only the words |
 | Tables: CSV, TSV | CSV, TSV |
 

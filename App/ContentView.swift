@@ -38,6 +38,14 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
         }
+        // Videos becoming animated GIFs ask which part to use, one at a time.
+        .sheet(isPresented: Binding(get: { model.trimRequest != nil }, set: { _ in })) {
+            if let request = model.trimRequest {
+                TrimSheet(request: request) { model.finishTrim($0) }
+                    .id(request.id)
+                    .interactiveDismissDisabled()
+            }
+        }
         .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {
             result in
             if case .success(let urls) = result {

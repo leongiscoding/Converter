@@ -1,3 +1,4 @@
+import AVFoundation
 import ConverterCore
 import CoreGraphics
 import Foundation
@@ -88,4 +89,41 @@ struct ManyFormatsConverter: Converter {
     ) async throws {
         try FileManager.default.copyItem(at: input.url, to: destination)
     }
+}
+
+/// Writes a small silent H.264 clip, `seconds` long at 30 frames a second, in one colour.
+@discardableResult
+func makeVideo(_ name: String, in folder: URL, seconds: Int = 2) async throws -> URL {
+    let url = folder.appending(path: name)
+    let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+    let input = AVAssetWriterInput(
+        mediaType: .video,
+        outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 160, AVVideoHeightKey: 90])
+    input.expectsMediaDataInRealTime = false
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+        assetWriterInput: input,
+        sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: 160, kCVPixelBufferHeightKey as String: 90,
+        ])
+    writer.add(input)
+    try #require(writer.startWriting())
+    writer.startSession(atSourceTime: .zero)
+    for frame in 0..<(seconds * 30) {
+        while !input.isReadyForMoreMediaData {
+            try #require(writer.status == .writing, "the clip couldn't be written")
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &buffer)
+        let pixels = try #require(buffer)
+        CVPixelBufferLockBaseAddress(pixels, [])
+        memset(CVPixelBufferGetBaseAddress(pixels), 0x80, CVPixelBufferGetDataSize(pixels))
+        CVPixelBufferUnlockBaseAddress(pixels, [])
+        adaptor.append(pixels, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
+    }
+    input.markAsFinished()
+    await writer.finishWriting()
+    try #require(writer.status == .completed, "\(writer.error?.localizedDescription ?? "")")
+    return url
 }

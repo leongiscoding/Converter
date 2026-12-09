@@ -187,6 +187,40 @@ struct VideoConverterTests {
         }
     }
 
+    /// The window lets you trim a video before it becomes a GIF: only that part is used, at the
+    /// full 15 frames a second, and a part reaching past the end stops at the end.
+    @Test(arguments: [(0.5...1.5, 15), (1.0...2.0, 15), (2.5...10.0, 7), (0.0...Double.infinity, 45)])
+    func makesAGIFFromTheChosenPart(range: ClosedRange<Double>, frames: Int) async throws {
+        try await withTemporaryFolder { folder in
+            let clip = folder.appending(path: "clip.mov")
+            try await VideoFixtures.writeClip(to: clip, seconds: 3)
+            var options = ConversionOptions()
+            options.timeRange = range
+
+            let result = try await runner.run(InputFile(url: clip), to: VideoFormats.gif, options: options)
+
+            let source = try #require(CGImageSourceCreateWithURL(result as CFURL, nil))
+            #expect(CGImageSourceGetCount(source) == frames)
+        }
+    }
+
+    /// A GIF lasts at most 6 seconds: a longer video or part keeps its first 6 seconds, at the
+    /// full 15 frames a second.
+    @Test(arguments: [(nil, 90), (2.0...9.0, 90), (1.0...4.0, 45)] as [(ClosedRange<Double>?, Int)])
+    func keepsGIFsToSixSeconds(range: ClosedRange<Double>?, frames: Int) async throws {
+        try await withTemporaryFolder { folder in
+            let clip = folder.appending(path: "long.mov")
+            try await VideoFixtures.writeClip(to: clip, seconds: 10, sound: false)
+            var options = ConversionOptions()
+            options.timeRange = range
+
+            let result = try await runner.run(InputFile(url: clip), to: VideoFormats.gif, options: options)
+
+            let source = try #require(CGImageSourceCreateWithURL(result as CFURL, nil))
+            #expect(CGImageSourceGetCount(source) == frames)
+        }
+    }
+
     // MARK: - Failures
 
     @Test func refusesADamagedVideo() async throws {

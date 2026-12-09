@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var wheel = WheelController(conversions: model)
     /// Set by "Quit Converter" in the menu bar menu, the one place that stops Converter fully.
     private var quittingCompletely = false
+    /// Opens the main window, or brings it forward. Lent by the menu bar icon, because only
+    /// SwiftUI views can open windows.
+    var openMainWindow: () -> Void = {}
 
     /// The running app's delegate, for the menu bar menu. (SwiftUI puts its own object in front
     /// of it, so `NSApp.delegate` isn't this.)
@@ -34,6 +37,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onFailure = { file, reason in
             FailureNotifier.notify(file: file, reason: reason)
         }
+        // A video dropped on GIF on the wheel asks which part to use, in the window.
+        model.onTrimRequested = { [weak self] in
+            self?.openMainWindow()
+            NSApp.activate()
+            // macOS may not let Converter take over from the app in front, so the window is also
+            // put on top of the others, once SwiftUI has opened it.
+            DispatchQueue.main.async {
+                for window in NSApp.windows where window.isVisible && window.styleMask.contains(.titled) {
+                    window.orderFrontRegardless()
+                }
+            }
+        }
         FailureNotifier.askPermission()
         // Tests run inside the app; they don't need the wheel watching the mouse.
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
@@ -46,8 +61,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// `--show-wheel <file> [slice]` shows the wheel without a drag, to look at its design.
+    /// `--drop-on-wheel <file> <format id>` does what dropping the file on that slice does.
     private func showWheelIfAsked() {
         let arguments = CommandLine.arguments
+        if let flag = arguments.firstIndex(of: "--drop-on-wheel"), arguments.indices.contains(flag + 2) {
+            wheel.previewDrop(file: URL(filePath: arguments[flag + 1]), formatID: arguments[flag + 2])
+            return
+        }
         guard let flag = arguments.firstIndex(of: "--show-wheel"), arguments.indices.contains(flag + 1) else { return }
         let slice = arguments.indices.contains(flag + 2) ? Int(arguments[flag + 2]) : nil
         wheel.preview(file: URL(filePath: arguments[flag + 1]), hovered: slice)

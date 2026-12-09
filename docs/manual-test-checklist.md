@@ -120,7 +120,15 @@ Convert `countdown-with-sound.mp4` to each format and play the results.
       **right**, counts 1, 2, 3 in order, not squashed (Get Info: 640 × 360), beep for the first
       2 seconds. QuickTime Player's Window › Show Movie Inspector names the codec in the format's
       name.
-- [ ] GIF (animated): counts 1, 2, 3 and loops.
+- [ ] GIF (animated) in the window: a sheet asks for the part, with the video and yellow trim
+      handles. Drag the left handle to just before the 2, click Trim: the GIF counts 2, 3 and
+      loops. Convert again and click **Use Whole Video**: it counts 1, 2, 3. Convert again and
+      click Cancel: no GIF, and the file shows Cancelled.
+- [ ] Two videos to GIF at once: the sheet asks about each in turn ("video 1 of 2").
+- [ ] Dropping a video on GIF (animated) on the wheel: Converter's window opens (even if it was
+      closed) on top, with the trim sheet. Use Whole Video makes the GIF next to the video.
+- [ ] A video longer than 6 seconds to GIF, with Use Whole Video: the GIF lasts 6 seconds, the
+      video's first 6.
 - [ ] Still Frame (JPEG) and Still Frame (PNG): a picture of the red and blue frame.
 - [ ] Sound alone, M4A (AAC): the 2-second beep, left ear only, no picture.
 - [ ] `countdown.mov` to MP4: plays the same, silent.

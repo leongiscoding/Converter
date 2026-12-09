@@ -130,11 +130,7 @@ final class WheelController {
         let dropView = WheelDropView(model: model)
         panel = WheelPanel(content: WheelContentView(model: model, dropView: dropView))
 
-        dropView.onDrop = { [weak self] format, files in
-            wheelLog.notice("Dropped \(files.count) file(s) on \(format.displayName, privacy: .public)")
-            self?.conversions.convert(files, to: format, notifyOnFailure: true)
-            self?.close(because: "files were dropped")
-        }
+        dropView.onDrop = { [weak self] format, files in self?.drop(files, on: format) }
         dropView.onLeave = { [weak self] in self?.closeIfPointerLeft() }
         watcher.currentKey = { AppSettings.wheelKey() }
         watcher.onOpen = { [weak self] files in self?.open(for: files) }
@@ -143,6 +139,25 @@ final class WheelController {
 
     func start() {
         watcher.start()
+    }
+
+    /// What a drop on a slice does: converts the files (a video dropped on GIF first asks which
+    /// part to use, in the window), then closes the wheel.
+    private func drop(_ files: [URL], on format: OutputFormat) {
+        wheelLog.notice("Dropped \(files.count) file(s) on \(format.displayName, privacy: .public)")
+        conversions.convert(files, to: format, notifyOnFailure: true)
+        close(because: "files were dropped")
+    }
+
+    /// Does what dropping `file` on the slice for format `formatID` does, without a drag. For
+    /// trying a drop's results: `Converter --drop-on-wheel <file> <format id>`.
+    func previewDrop(file: URL, formatID: String) {
+        open(for: [file])
+        guard let format = model.formats.first(where: { $0.id == formatID }) else {
+            wheelLog.error("No slice for format \(formatID, privacy: .public)")
+            return
+        }
+        drop([file], on: format)
     }
 
     /// Shows the wheel for `file` in the middle of the main screen, without a drag, with slice

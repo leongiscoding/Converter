@@ -66,13 +66,18 @@ public struct ConversionOptions: Hashable, Sendable {
         didSet { pageResolution = pageResolution.clamped(to: Self.pageResolutionRange) }
     }
 
+    /// The part of a video to use, in seconds from its start, or `nil` for all of it. Used for
+    /// animated GIFs, where the window lets you trim the video first.
+    public var timeRange: ClosedRange<Double>?
+
     public init(
         imageQuality: Double = 0.85,
         videoCodec: VideoCodec = .h264,
         audioBitRate: Int = 256_000,
         keepMetadata: Bool = true,
         paperSize: PaperSize = .automatic,
-        pageResolution: Int = 150
+        pageResolution: Int = 150,
+        timeRange: ClosedRange<Double>? = nil
     ) {
         // `didSet` doesn't run inside an initializer, so the ranges are applied here too.
         self.imageQuality = imageQuality.clamped(to: Self.imageQualityRange)
@@ -81,6 +86,7 @@ public struct ConversionOptions: Hashable, Sendable {
         self.keepMetadata = keepMetadata
         self.paperSize = paperSize
         self.pageResolution = pageResolution.clamped(to: Self.pageResolutionRange)
+        self.timeRange = timeRange
     }
 }
 

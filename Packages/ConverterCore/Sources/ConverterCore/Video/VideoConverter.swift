@@ -9,8 +9,9 @@ import UniformTypeIdentifiers
 /// is copied as it is ("re-wrapped"): fast, with no loss of quality. Otherwise it is re-encoded at
 /// the highest quality, at its own size. Rotation and the video's details come across either way.
 public struct VideoConverter: Converter {
-    /// The most frames an animated GIF gets. Longer videos get fewer frames per second.
-    static let maximumGIFFrames = 600
+    /// The longest an animated GIF lasts, in seconds. A longer video or part keeps its first
+    /// 6 seconds.
+    static let maximumGIFSeconds = 6.0
     /// GIF limits: frames per second and the longest side in pixels.
     static let gifFrameRate = 15.0
     static let gifMaximumSide = 480.0
@@ -59,7 +60,8 @@ public struct VideoConverter: Converter {
                 asset, video: video, to: destination, fileType: fileType, codec: codec, options: options,
                 progress: progress)
         case .animatedGIF:
-            try await FrameWriter.writeGIF(of: asset, to: destination, progress: progress)
+            try await FrameWriter.writeGIF(
+                of: asset, range: options.timeRange, to: destination, progress: progress)
         case .still(let imageFormat):
             try await FrameWriter.writeStill(of: asset, as: imageFormat, options: options, to: destination)
         case .audio(let audioFormat):

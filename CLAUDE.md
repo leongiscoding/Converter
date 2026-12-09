@@ -37,6 +37,8 @@ is the Command Line Tools. Always build through `make`, or set `DEVELOPER_DIR` t
 To look at the convert wheel without a drag: launch the built app with
 `--show-wheel <file> [slice]` (for example `open -n <Converter.app> --args --show-wheel photo.heic 1`).
 Window captures show its glass flat on white; judge the look on the real screen.
+To try what a drop does without a drag, use `--drop-on-wheel <file> <format id>` (for example
+`--drop-on-wheel clip.mov video-gif`, which opens the trim window).
 
 Lint: `make lint`. Type check: `make test` (compiler warnings are errors in both the engine and
 the app).

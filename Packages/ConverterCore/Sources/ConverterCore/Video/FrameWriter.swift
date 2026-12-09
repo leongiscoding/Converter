@@ -4,13 +4,20 @@ import UniformTypeIdentifiers
 
 /// Turns a video's frames into pictures: an animated GIF, or one still frame.
 enum FrameWriter {
-    /// Writes `asset` as an animated GIF that loops forever.
+    /// Writes `asset`, or the part of it in `range` (seconds from the start), as an animated GIF
+    /// that loops forever.
     ///
-    /// The GIF has up to 15 frames a second, with its longest side at most 480 pixels. A long
-    /// video gets fewer frames per second, so the GIF never has more than 600 frames.
-    static func writeGIF(of asset: AVAsset, to destination: URL, progress: ProgressHandler) async throws {
-        let seconds = try await asset.load(.duration).seconds
-        let frameRate = min(VideoConverter.gifFrameRate, Double(VideoConverter.maximumGIFFrames) / max(seconds, 0.001))
+    /// The GIF lasts at most 6 seconds: a longer video or part keeps its first 6 seconds. It has
+    /// 15 frames a second (90 at most), with its longest side at most 480 pixels.
+    static func writeGIF(
+        of asset: AVAsset, range: ClosedRange<Double>? = nil, to destination: URL, progress: ProgressHandler
+    ) async throws {
+        let duration = try await asset.load(.duration).seconds
+        // A range reaching past either end is pulled back inside the video.
+        let start = min(max(range?.lowerBound ?? 0, 0), duration)
+        let end = min(max(range?.upperBound ?? duration, start), duration, start + VideoConverter.maximumGIFSeconds)
+        let seconds = end - start
+        let frameRate = VideoConverter.gifFrameRate
         let frameCount = max(1, Int(seconds * frameRate))
         let generator = makeGenerator(for: asset, tolerance: 0.5 / frameRate)
         let side = VideoConverter.gifMaximumSide
@@ -28,7 +35,7 @@ enum FrameWriter {
 
         for index in 0..<frameCount {
             try Task.checkCancellation()
-            let time = CMTime(seconds: Double(index) / frameRate, preferredTimescale: 600)
+            let time = CMTime(seconds: start + Double(index) / frameRate, preferredTimescale: 600)
             let frame = try await image(from: generator, at: time)
             CGImageDestinationAddImage(gif, frame, timing as CFDictionary)
             progress(Double(index + 1) / Double(frameCount))

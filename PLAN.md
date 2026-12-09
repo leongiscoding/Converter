@@ -255,7 +255,9 @@ rotated clip stays upright; clip without audio; cancel mid-way leaves nothing be
 - An `.mp4` is offered both MP4 codecs, because finding out which it already uses means
   reading the file; picking the one it has just copies the video.
 - GIF: up to 15 frames a second and 480 pixels on the longest side, and at most 600 frames, so
-  long videos get fewer frames per second. The still frame comes from the middle of the video.
+  long videos get fewer frames per second. (Changed on 2026-12-09, at the user's request: a GIF
+  now lasts at most 6 seconds, keeping the first 6 of a longer video or part, always at 15
+  frames a second, so 90 frames at most.) The still frame comes from the middle of the video.
 - Sound is extracted with `AVAssetReader` and written by the Phase 4 audio writer, which now
   accepts samples from any source (`AudioSamples`). Extracting to M4A re-encodes the AAC.
 - Location and other details are kept by default and removed with "keep metadata" off. MP4 and
@@ -298,6 +300,19 @@ turned out:
   of them, two conversions at a time.
 - Files the app can't convert stay in the list with the reason. Delete or Backspace removes
   selected files from the list, never from the disk.
+
+**Later addition (2026-12-09), at the user's request:** choosing **GIF (animated)** for videos
+in the window and clicking Convert first asks which part of each video to use, one video at a
+time, in a sheet with macOS's own trim controls (`AVPlayerView`, as in QuickTime Player): drag
+the yellow handles, play to check, then **Trim**. **Use Whole Video** skips trimming (macOS keeps
+Trim off until a handle has moved), and **Cancel** skips that video. Other files in the batch
+start converting straight away. The part travels to the engine as `ConversionOptions.timeRange`,
+and the GIF's limits apply to the part: 15 frames a second and at most 6 seconds, so a part
+longer than 6 seconds keeps its first 6. The convert wheel still makes a GIF of the whole video, so it stays a
+single gesture. (Changed the same day, at the user's request: a video dropped on GIF on the
+wheel asks too. Converter opens its window, reopening it if it was closed, and puts it on
+top; videos dropped while it's asking join the line. `--drop-on-wheel <file> <format id>` does
+what a drop does, for trying it without a drag.)
 - Dock drops and Open With arrive through `AppDelegate.application(_:open:)`. The app is
   registered for images, video, audio, text, PDF and Word files as an "Alternate" handler, so
   it is offered but never becomes the default app.
@@ -487,7 +502,7 @@ or a partial file.
   - Video to video: about 8 MB, the same for a 10-second and a 3-minute 720p clip, so length
     doesn't matter and a 4 GB video is fine. AVFoundation streams the frames.
   - Video to animated GIF: grows with length up to the 600-frame cap, then stops: about 0.5 GB
-    at most.
+    at most. (Since the 6-second limit, a GIF has at most 90 frames, so far less.)
   - Images: about 7.5 bytes a pixel, so a 200-megapixel photo takes 1.5 GB. ImageIO needs the
     whole picture in memory, even when copying straight from the file, so image memory can't be
     flat. Instead, images over a limit are refused with a clear message before anything is

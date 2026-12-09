@@ -169,7 +169,69 @@ final class ConversionModel {
     ].compactMap { UTType($0) }
 
     var canConvert: Bool {
-        !isConverting && groups.contains { chosenFormat(for: $0) != nil }
+        !isConverting && trimRequest == nil && groups.contains { chosenFormat(for: $0) != nil }
+    }
+
+    // MARK: - Choosing the part of a video for a GIF
+
+    /// A video waiting for you to choose which part becomes an animated GIF.
+    struct TrimRequest: Identifiable, Equatable {
+        let id: Item.ID
+        let url: URL
+        /// Which of the videos waiting this is, counting from 1, and how many there are.
+        let position: Int
+        let count: Int
+    }
+
+    /// The video whose part the window is asking for, or `nil` when it isn't asking.
+    private(set) var trimRequest: TrimRequest?
+    /// GIF jobs waiting for their part to be chosen, in order.
+    @ObservationIgnored private var awaitingTrim: [Job] = []
+    @ObservationIgnored private var trimCount = 0
+    /// Called when the model starts asking which part of a video to use, so the app can show
+    /// the window and come to the front: after a wheel drop, the window may be closed.
+    @ObservationIgnored var onTrimRequested: () -> Void = {}
+
+    /// Called when you've chosen the part of the video in `trimRequest`: converts that part to a
+    /// GIF, or, for `nil`, skips the video. Then asks about the next one.
+    func finishTrim(_ range: ClosedRange<Double>?) {
+        guard !awaitingTrim.isEmpty else { return }
+        var job = awaitingTrim.removeFirst()
+        if let range {
+            job.timeRange = range
+            enqueue([job])
+        } else {
+            setStatus(.cancelled, for: job.ids)
+        }
+        askForNextTrim()
+    }
+
+    /// Adds GIF jobs to those waiting for their part, and starts asking if it wasn't already.
+    /// Videos dropped on the wheel while the window is asking join the end of the line.
+    private func askForParts(of jobs: [Job]) {
+        guard !jobs.isEmpty else { return }
+        awaitingTrim += jobs
+        trimCount += jobs.count
+        let wasAsking = trimRequest != nil
+        askForNextTrim()
+        if !wasAsking {
+            onTrimRequested()
+        }
+    }
+
+    private func askForNextTrim() {
+        guard let job = awaitingTrim.first, let id = job.ids.first, let input = job.inputs.first else {
+            trimRequest = nil
+            trimCount = 0
+            return
+        }
+        trimRequest = TrimRequest(
+            id: id, url: input.url, position: trimCount - awaitingTrim.count + 1, count: trimCount)
+    }
+
+    /// Videos becoming animated GIFs ask which part to use first; nothing else does.
+    private static func asksForPart(_ job: Job) -> Bool {
+        !job.combines && job.format == VideoFormats.gif && job.inputs.first?.family == .video
     }
 
     // MARK: - Converting
@@ -183,12 +245,17 @@ final class ConversionModel {
         /// Conversions started from the wheel report failures as a notification, because the
         /// window may not be on screen.
         var notifiesOnFailure = false
+        /// The part of a video to use, for animated GIFs.
+        var timeRange: ClosedRange<Double>?
     }
 
-    /// Converts every file that can be converted, with each group's chosen format.
+    /// Converts every file that can be converted, with each group's chosen format. Videos
+    /// becoming animated GIFs first ask which part to use (`trimRequest`); the rest start now.
     func convert() {
         guard canConvert else { return }
-        enqueue(makeJobs())
+        let jobs = makeJobs()
+        enqueue(jobs.filter { !Self.asksForPart($0) })
+        askForParts(of: jobs.filter(Self.asksForPart))
     }
 
     /// Converts `urls` to `format`, adding them to the list first. Used by the convert wheel, so
@@ -206,19 +273,25 @@ final class ConversionModel {
                     notifiesOnFailure: notifyOnFailure)
             ])
         } else {
-            enqueue(
-                chosen.compactMap { item in
-                    item.input.map {
-                        Job(
-                            ids: [item.id], inputs: [$0], format: format, combines: false,
-                            notifiesOnFailure: notifyOnFailure)
-                    }
-                })
+            let jobs = chosen.compactMap { item in
+                item.input.map {
+                    Job(
+                        ids: [item.id], inputs: [$0], format: format, combines: false,
+                        notifiesOnFailure: notifyOnFailure)
+                }
+            }
+            // Videos becoming GIFs ask which part to use, as they do from the window.
+            enqueue(jobs.filter { !Self.asksForPart($0) })
+            askForParts(of: jobs.filter(Self.asksForPart))
         }
     }
 
     /// Stops the conversions in progress, and doesn't start the waiting ones.
     func cancel() {
+        setStatus(.cancelled, for: awaitingTrim.flatMap(\.ids))
+        awaitingTrim.removeAll()
+        trimRequest = nil
+        trimCount = 0
         let waiting = pending.flatMap(\.ids)
         pending.removeAll()
         queued.subtract(waiting)
@@ -292,7 +365,8 @@ final class ConversionModel {
         while running.count < Self.simultaneousJobs, !pending.isEmpty {
             let job = pending.removeFirst()
             guard let key = job.ids.first else { continue }
-            let options = jobOptions.removeValue(forKey: key) ?? ConversionOptions()
+            var options = jobOptions.removeValue(forKey: key) ?? ConversionOptions()
+            options.timeRange = job.timeRange
             let runner = runner
             running[key] = Task {
                 await self.run(job, runner: runner, options: options)

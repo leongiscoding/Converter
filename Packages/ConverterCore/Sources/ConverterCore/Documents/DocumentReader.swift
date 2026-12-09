@@ -22,6 +22,12 @@ enum DocumentReader {
         case .plain:
             let text = NSAttributedString(string: TextDecoder.decode(data), attributes: plainTextAttributes)
             return DocumentContent(text: text, page: nil)
+        case .markdown:
+            do {
+                return DocumentContent(text: try Markdown.read(TextDecoder.decode(data)), page: nil)
+            } catch {
+                throw ConversionError.unreadableFile(input.url, reason: "It isn't valid Markdown.")
+            }
         case .html:
             let clean = try HTMLSanitizer.sanitize(data, url: input.url)
             // Apple's HTML reader uses WebKit, which only works on the main thread.

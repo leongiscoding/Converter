@@ -9,6 +9,8 @@ public enum DocumentFormats {
     public static let html = OutputFormat(id: "html", displayName: "HTML", fileExtension: "html", family: .document)
     public static let docx = OutputFormat(
         id: "docx", displayName: "Word (DOCX)", fileExtension: "docx", family: .document)
+    public static let markdown = OutputFormat(
+        id: "md", displayName: "Markdown", fileExtension: "md", family: .document)
     public static let odt = OutputFormat(
         id: "odt", displayName: "OpenDocument (ODT)", fileExtension: "odt", family: .document)
     /// The same PDF format images use, so a mixed selection can be turned into PDFs together.
@@ -42,6 +44,10 @@ struct DocumentKind: Sendable {
                 kinds.append(DocumentKind(type: type, documentType: documentType, format: format))
             }
         }
+        // Markdown counts as plain text to macOS, so it comes before it.
+        if let markdown = UTType("net.daringfireball.markdown") {
+            kinds.append(DocumentKind(type: markdown, documentType: .markdown, format: DocumentFormats.markdown))
+        }
         kinds.append(DocumentKind(type: .plainText, documentType: .plain, format: DocumentFormats.plainText))
         return kinds
     }()
@@ -49,8 +55,8 @@ struct DocumentKind: Sendable {
     /// The formats documents can be written in, in the order the app shows them.
     static let writable: [DocumentKind] = {
         let order = [
-            DocumentFormats.plainText, DocumentFormats.rtf, DocumentFormats.html, DocumentFormats.docx,
-            DocumentFormats.odt,
+            DocumentFormats.plainText, DocumentFormats.rtf, DocumentFormats.html, DocumentFormats.markdown,
+            DocumentFormats.docx, DocumentFormats.odt,
         ]
         return order.compactMap { format in all.first { $0.format == format } }
     }()

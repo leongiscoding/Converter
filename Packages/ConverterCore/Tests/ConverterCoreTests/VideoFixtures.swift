@@ -222,17 +222,29 @@ private final class TrackFeeder: @unchecked Sendable {
         self.appendNext = appendNext
     }
 
+    /// Feeds the track until it's done. If the writer misses telling the track it's ready, the
+    /// wait nudges it; and the wait gives up after a minute, or when the test is cancelled, so a
+    /// stuck writer fails the test instead of hanging the whole run.
     func run() async {
-        input.requestMediaDataWhenReady(on: queue) {
-            while !self.finished.withLock({ $0 }) && self.input.isReadyForMoreMediaData {
-                if !self.appendNext() {
-                    self.input.markAsFinished()
-                    self.finished.withLock { $0 = true }
-                }
+        input.requestMediaDataWhenReady(on: queue) { self.feed() }
+        let deadline = ContinuousClock.now + .seconds(60)
+        while !finished.withLock({ $0 }) && writer.status != .failed && !Task.isCancelled
+            && ContinuousClock.now < deadline
+        {
+            if input.isReadyForMoreMediaData {
+                queue.async { self.feed() }
             }
-        }
-        while !finished.withLock({ $0 }) && writer.status != .failed {
             try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    /// Appends while the track takes more. Runs on `queue`, so never twice at once.
+    private func feed() {
+        while !finished.withLock({ $0 }) && input.isReadyForMoreMediaData {
+            if !appendNext() {
+                input.markAsFinished()
+                finished.withLock { $0 = true }
+            }
         }
     }
 }

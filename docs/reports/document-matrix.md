@@ -11,22 +11,23 @@ macOS Version 26.7.3 (Build 25G342)
 
 ## Documents
 
-| From \ To | Plain Text | RTF | HTML | Word (DOCX) | OpenDocument (ODT) | PDF |
-|---|---|---|---|---|---|---|
-| TXT | – | ✓ | ✓ | ✓ | ✓ | ✓ |
-| RTF | ✓ | – | ✓ | ✓ | ✓ | ✓ |
-| HTML | ✓ | ✓ | – | ✓ | ✓ | ✓ |
-| DOCX | ✓ | ✓ | ✓ | – | ✓ | ✓ |
-| DOC | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| ODT | ✓ | ✓ | ✓ | ✓ | – | ✓ |
+| From \ To | Plain Text | RTF | HTML | Markdown | Word (DOCX) | OpenDocument (ODT) | PDF |
+|---|---|---|---|---|---|---|---|
+| TXT | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| MD | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ |
+| RTF | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ |
+| HTML | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ |
+| DOCX | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| DOC | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| ODT | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ |
 
 DOC (Word 97–2004) is read but not written.
 
 ## PDF
 
-A two-page PDF. Text must hold both pages' words; images must be one file per page,
-in a folder.
+A two-page PDF. Text, Word, RTF and Markdown must hold both pages' words; images must
+be one file per page, in a folder.
 
-| From \ To | Plain Text | PNG | JPEG | HEIC | TIFF |
-|---|---|---|---|---|---|
-| PDF | ✓ | ✓ | ✓ | ✓ | ✓ |
+| From \ To | Plain Text | Word (DOCX) | RTF | Markdown | PNG | JPEG | HEIC | TIFF |
+|---|---|---|---|---|---|---|---|---|
+| PDF | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

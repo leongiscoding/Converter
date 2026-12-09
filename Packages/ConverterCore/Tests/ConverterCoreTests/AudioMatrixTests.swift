@@ -27,7 +27,14 @@ struct AudioMatrixTests {
         Input(name: "M4A (Lossless)", fileName: "tone.m4a", lossless: true, sameAs: AudioFormats.m4aLossless),
         Input(name: "M4A (AAC)", fileName: "tone.m4a", lossless: false, sameAs: AudioFormats.m4aAAC),
         Input(name: "AAC (ADTS)", fileName: "tone.aac", lossless: false, sameAs: nil, slack: 0.1),
+        // Core Audio can't write Ogg, so this input is made by Converter itself, from a WAV.
+        Input(name: "Ogg (Opus)", fileName: "tone.opus", lossless: false, sameAs: AudioFormats.oggOpus),
     ]
+
+    /// Opus always plays back at 48 kHz, so audio that passes through it comes out at 48 kHz.
+    private static func expectedRate(from input: Input, to output: OutputFormat) -> Double {
+        input.sameAs == AudioFormats.oggOpus || output == AudioFormats.oggOpus ? 48_000 : 44_100
+    }
 
     @Test func convertsEveryAudioFormatToEveryOther() async throws {
         let runner = JobRunner(registry: .standard)
@@ -36,8 +43,14 @@ struct AudioMatrixTests {
 
         for input in Self.inputs {
             let marks = try await withTemporaryFolder { folder in
-                let file = folder.appending(path: input.fileName)
-                try AudioFixtures.writeTone(to: file, bitDepth: 24, lossless: input.lossless)
+                var file = folder.appending(path: input.fileName)
+                if input.sameAs == AudioFormats.oggOpus {
+                    let wav = folder.appending(path: "tone.wav")
+                    try AudioFixtures.writeTone(to: wav)
+                    file = try await runner.run(InputFile(url: wav), to: AudioFormats.oggOpus)
+                } else {
+                    try AudioFixtures.writeTone(to: file, bitDepth: 24, lossless: input.lossless)
+                }
                 let inputFile = try InputFile(url: file)
                 let offered = runner.registry.outputFormats(for: inputFile)
 
@@ -68,8 +81,10 @@ struct AudioMatrixTests {
         let pair = "\(input.name) → \(output.displayName)"
         do {
             let measured = try AudioFixtures.measure(try await runner.run(inputFile, to: output))
-            var passed = measured.isTone(slack: input.slack) && measured.channels == 2 && measured.sampleRate == 44_100
-            if input.lossless && output != AudioFormats.m4aAAC {
+            var passed =
+                measured.isTone(slack: input.slack) && measured.channels == 2
+                && measured.sampleRate == Self.expectedRate(from: input, to: output)
+            if input.lossless && ![AudioFormats.m4aAAC, AudioFormats.oggOpus].contains(output) {
                 passed = passed && measured.bitDepth == 24
             }
             #expect(passed, "\(pair): \(measured)")
@@ -104,6 +119,10 @@ struct AudioMatrixTests {
             "",
             "AAC (ADTS) files don't record the encoder's start delay, so they decode, and convert, with",
             "about 0.07 s of extra silence.",
+            "",
+            "Opus always runs at 48 kHz, so audio going into or out of Ogg (Opus) is expected at 48 kHz.",
+            "Core Audio's own Ogg writer fails, so Converter writes the Ogg file itself around Apple's",
+            "Opus encoder; the Ogg (Opus) input row is a file Converter made.",
             "",
             "Also read but not tested here: MP3, because macOS can read it but not write it, so no",
             "test file can be made.",

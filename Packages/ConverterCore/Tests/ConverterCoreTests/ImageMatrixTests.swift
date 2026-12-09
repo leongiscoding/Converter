@@ -20,8 +20,9 @@ struct ImageMatrixTests {
     }
 
     /// Formats an input can be written in. WebP isn't here because macOS can read it but not
-    /// write it, so there's no way to make a WebP test file.
-    private static let inputs = ImageTarget.available.filter { $0.type != .pdf }
+    /// write it, so there's no way to make a WebP test file. Icons only hold square pictures of
+    /// set sizes, so they can't hold the 64 × 32 pattern; `ImageConverterTests` reads them.
+    private static let inputs = ImageTarget.available.filter { $0.type != .pdf && $0.iconSizes.isEmpty }
 
     @Test func convertsEveryImageFormatToEveryOther() async throws {
         let runner = JobRunner(registry: .standard)
@@ -66,6 +67,9 @@ struct ImageMatrixTests {
             }
             let opened = try ImageFixtures.open(result)
             let type = CGImageSourceGetType(opened.source) as String?
+            if !output.iconSizes.isEmpty {
+                return try checkIcon(opened.image, type: type, as: output, pair: pair)
+            }
             let colors = try ImageFixtures.colors(of: opened.image)
             let correct =
                 type == output.type.identifier && opened.image.width == 64 && opened.image.height == 32
@@ -76,6 +80,19 @@ struct ImageMatrixTests {
             Issue.record("\(pair) failed: \(error.localizedDescription)")
             return false
         }
+    }
+
+    /// An icon holds square pictures up to the image's own size: for the 64 × 32 pattern, the
+    /// largest is the biggest icon size up to 64, with the pattern across its middle half.
+    private func checkIcon(_ image: CGImage, type: String?, as output: ImageTarget, pair: String) throws -> Bool {
+        let side = try #require(output.iconSizes.map(\.pixels).filter { $0 <= 64 }.max())
+        let band = try #require(image.cropping(to: CGRect(x: 0, y: side / 4, width: side, height: side / 2)))
+        let colors = try ImageFixtures.colors(of: band)
+        let correct =
+            type == output.type.identifier && image.width == side && image.height == side
+            && ImageFixtures.matches(colors, ImageFixtures.expected())
+        #expect(correct, "\(pair): type \(type ?? "none"), \(image.width)×\(image.height), \(colors)")
+        return correct
     }
 
     /// Writes the results as a Markdown table, when `CONVERTER_REPORT_DIR` is set.
@@ -104,6 +121,11 @@ struct ImageMatrixTests {
             lines.append("| \(input.format.displayName) | " + outcomes.map(\.rawValue).joined(separator: " | ") + " |")
         }
         lines += [
+            "",
+            "Icons only come in square, set sizes. ICO and ICNS results must hold the largest icon",
+            "size up to 64 pixels, with the pattern across its middle half and see-through bands",
+            "above and below. ICO and ICNS input is checked in `MoreFormatsTests`, because an icon",
+            "can't hold the 64×32 pattern.",
             "",
             "Also read but not tested here: WebP, and other formats macOS can open but not write,",
             "so no test file can be made.",

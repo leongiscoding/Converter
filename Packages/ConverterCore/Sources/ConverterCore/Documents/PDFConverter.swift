@@ -3,7 +3,8 @@ import Foundation
 import ImageIO
 import PDFKit
 
-/// Converts PDFs to plain text, and to images: one per page.
+/// Converts PDFs to plain text; to Word, RTF or Markdown (the words and their styling, in
+/// paragraphs, without the page layout); and to images: one per page.
 ///
 /// A one-page PDF becomes one image next to the original. A longer one becomes a folder named
 /// after it, such as "report (pages)", holding "page 1.png", "page 2.png" and so on, so the pages
@@ -12,13 +13,16 @@ public struct PDFConverter: Converter {
     /// The largest page image made, in pixels, so a giant poster page can't use up all memory.
     static let maximumPixels = 200_000_000
 
+    /// The editable formats a PDF's words can be put into.
+    static let documentFormats = [DocumentFormats.docx, DocumentFormats.rtf, DocumentFormats.markdown]
+
     public init() {}
 
     public func outputFormats(for input: InputFile) -> [OutputFormat] {
         guard input.family == .pdf else { return [] }
         let pageFormats = [ImageFormats.png, ImageFormats.jpeg, ImageFormats.heic, ImageFormats.tiff]
             .filter { ImageTarget.target(for: $0) != nil }
-        return [DocumentFormats.plainText] + pageFormats
+        return [DocumentFormats.plainText] + Self.documentFormats + pageFormats
     }
 
     public func convert(
@@ -31,6 +35,8 @@ public struct PDFConverter: Converter {
         let document = try Self.open(input.url)
         if format == DocumentFormats.plainText {
             try Self.writeText(of: document, from: input.url, to: destination)
+        } else if Self.documentFormats.contains(format), let kind = DocumentKind.writing(format) {
+            try Self.writeDocument(of: document, as: kind, from: input.url, to: destination, progress: progress)
         } else if let target = ImageTarget.target(for: format) {
             try Self.writePages(
                 of: document, as: target, options: options, input: input, destination: destination, progress: progress)
@@ -61,6 +67,27 @@ public struct PDFConverter: Converter {
                 url, reason: "It has no text to copy. It may be a scan, which is a picture of text.")
         }
         try Data(text.utf8).write(to: destination)
+    }
+
+    /// Writes the PDF's words, with their fonts and in paragraphs, as an editable document on
+    /// the PDF's paper size.
+    private static func writeDocument(
+        of document: PDFDocument, as kind: DocumentKind, from url: URL, to destination: URL,
+        progress: @escaping ProgressHandler
+    ) throws {
+        let text = try PDFText.styledText(of: document, progress: { progress($0 * 0.9) })
+        // Pictures alone (a scan) don't count: there must be words to edit.
+        let words = text.string.replacingOccurrences(of: "\u{FFFC}", with: "")
+        guard !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ConversionError.unsupportedInput(
+                url, reason: "It has no text to copy. It may be a scan, which is a picture of text.")
+        }
+        let paper = document.page(at: 0)?.bounds(for: .mediaBox).size
+        let page = paper.map { PageSetup(paper: $0, margin: PageSetup.defaultMargin) }.flatMap {
+            $0.isUsable ? $0 : nil
+        }
+        try DocumentWriter.write(text, as: kind, page: page, to: destination)
+        progress(1)
     }
 
     private static func writePages(

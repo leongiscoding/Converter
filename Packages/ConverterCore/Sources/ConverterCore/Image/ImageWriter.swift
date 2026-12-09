@@ -11,8 +11,50 @@ enum ImageWriter {
     ) throws {
         let index = file.primaryIndex
         let image = try file.uprightImage(at: index, opaque: !target.supportsTransparency)
+        if !target.iconSizes.isEmpty {
+            try writeIcon(image, as: target, to: destination)
+            return
+        }
         let properties = metadata(from: file.properties(at: index), keep: options.keepMetadata)
         try write(image, as: target, options: options, properties: properties, to: destination)
+    }
+
+    /// Writes `image` as an icon holding each of the target's sizes up to the image's own size
+    /// (at least the smallest). The image is centred on a see-through square first, so it isn't
+    /// stretched.
+    static func writeIcon(_ image: CGImage, as target: ImageTarget, to destination: URL) throws {
+        let side = max(image.width, image.height)
+        var sizes = target.iconSizes.filter { $0.pixels <= side }
+        if sizes.isEmpty, let smallest = target.iconSizes.first {
+            sizes = [smallest]
+        }
+        let file = try create(destination, type: target.type, frames: sizes.count)
+        for size in sizes {
+            let square = try squared(image, to: size.pixels)
+            let resolution = [kCGImagePropertyDPIWidth: size.dpi, kCGImagePropertyDPIHeight: size.dpi]
+            CGImageDestinationAddImage(file, square, resolution as CFDictionary)
+        }
+        try finish(file, as: target.format)
+    }
+
+    /// `image` scaled to fit a `pixels` × `pixels` square, centred, with see-through edges.
+    private static func squared(_ image: CGImage, to pixels: Int) throws -> CGImage {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw ConversionError.encoderFailed("The icon couldn't be drawn.") }
+        let scale = Double(pixels) / Double(max(image.width, image.height))
+        let width = Double(image.width) * scale
+        let height = Double(image.height) * scale
+        context.interpolationQuality = .high
+        context.draw(
+            image,
+            in: CGRect(x: (Double(pixels) - width) / 2, y: (Double(pixels) - height) / 2, width: width, height: height))
+        guard let square = context.makeImage() else {
+            throw ConversionError.encoderFailed("The icon couldn't be drawn.")
+        }
+        return square
     }
 
     /// Writes `image` to `destination` in the format of `target`, with `properties` as its details.

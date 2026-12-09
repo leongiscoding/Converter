@@ -9,18 +9,23 @@ macOS Version 26.7.3 (Build 25G342)
 
 ✓ converts correctly · ✗ fails · – same format, not offered
 
-| From \ To | M4A (AAC) | M4A (Lossless) | WAV | AIFF | FLAC | CAF |
-|---|---|---|---|---|---|---|
-| WAV | ✓ | ✓ | – | ✓ | ✓ | ✓ |
-| AIFF | ✓ | ✓ | ✓ | – | ✓ | ✓ |
-| CAF | ✓ | ✓ | ✓ | ✓ | ✓ | – |
-| FLAC | ✓ | ✓ | ✓ | ✓ | – | ✓ |
-| M4A (Lossless) | ✓ | – | ✓ | ✓ | ✓ | ✓ |
-| M4A (AAC) | – | ✓ | ✓ | ✓ | ✓ | ✓ |
-| AAC (ADTS) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| From \ To | M4A (AAC) | M4A (Lossless) | WAV | AIFF | FLAC | CAF | Ogg (Opus) |
+|---|---|---|---|---|---|---|---|
+| WAV | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ |
+| AIFF | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ |
+| CAF | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ |
+| FLAC | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| M4A (Lossless) | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ |
+| M4A (AAC) | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| AAC (ADTS) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Ogg (Opus) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 
 AAC (ADTS) files don't record the encoder's start delay, so they decode, and convert, with
 about 0.07 s of extra silence.
+
+Opus always runs at 48 kHz, so audio going into or out of Ogg (Opus) is expected at 48 kHz.
+Core Audio's own Ogg writer fails, so Converter writes the Ogg file itself around Apple's
+Opus encoder; the Ogg (Opus) input row is a file Converter made.
 
 Also read but not tested here: MP3, because macOS can read it but not write it, so no
 test file can be made.

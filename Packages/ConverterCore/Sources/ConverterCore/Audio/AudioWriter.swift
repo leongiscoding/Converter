@@ -121,6 +121,9 @@ enum AudioWriter {
         case .aac:
             // AAC tops out at 48 kHz: higher rates are converted down to the nearest it accepts.
             format.mSampleRate = aacSampleRates.last { $0 <= source.sampleRate } ?? aacSampleRates[0]
+        case .opus:
+            // Written by `OggOpusWriter` instead; Opus runs at 48 kHz.
+            format.mSampleRate = 48000
         }
         // Let Core Audio fill in the codec's other details, such as frames per packet.
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)

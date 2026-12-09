@@ -166,11 +166,24 @@ struct WheelModelTests {
 
     @Test func keepsSevenOrEightFormatsOnOneRing() async throws {
         try await withTemporaryFolder { folder in
-            // A PNG offers seven image formats: no need for a More slice.
+            // An MP3 offers seven audio formats: no need for a More slice.
             let model = WheelModel()
-            model.load([try makeImage("photo.png", in: folder)])
+            model.load([try makeTextFile("song.mp3", in: folder, contents: "")])
+            #expect(model.formats.count == 7)
             #expect(model.slices.count == model.formats.count)
             #expect(!model.slices.contains(.more))
+        }
+    }
+
+    @Test func keepsTheEverydayImageFormatsOnTheFirstRing() async throws {
+        try await withTemporaryFolder { folder in
+            let model = WheelModel()
+            model.load([try makeImage("photo.png", in: folder)])
+            let first = model.slices.compactMap { slice -> String? in
+                if case .format(let format) = slice { format.displayName } else { nil }
+            }
+            #expect(first == ["JPEG", "HEIC", "AVIF", "TIFF", "GIF", "BMP", "PDF"])
+            #expect(model.slices.last == .more)
         }
     }
 

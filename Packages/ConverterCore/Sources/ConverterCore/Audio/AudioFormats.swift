@@ -13,6 +13,9 @@ public enum AudioFormats {
     public static let aiff = OutputFormat(id: "aiff", displayName: "AIFF", fileExtension: "aiff", family: .audio)
     public static let flac = OutputFormat(id: "flac", displayName: "FLAC", fileExtension: "flac", family: .audio)
     public static let caf = OutputFormat(id: "caf", displayName: "CAF", fileExtension: "caf", family: .audio)
+    /// Opus in an Ogg file: small and open, played by browsers, VLC and Android. Lossy.
+    public static let oggOpus = OutputFormat(
+        id: "ogg-opus", displayName: "Ogg (Opus)", fileExtension: "opus", family: .audio)
 }
 
 /// An audio format together with what the writer needs to know about it.
@@ -24,6 +27,7 @@ struct AudioTarget: Sendable {
         case flac
         case appleLossless
         case aac
+        case opus
     }
 
     let format: OutputFormat
@@ -40,6 +44,7 @@ struct AudioTarget: Sendable {
         case .flac: kAudioFormatFLAC
         case .appleLossless: kAudioFormatAppleLossless
         case .aac: kAudioFormatMPEG4AAC
+        case .opus: kAudioFormatOpus
         }
     }
 
@@ -71,8 +76,29 @@ struct AudioTarget: Sendable {
                     format: AudioFormats.caf, type: caf, fileType: kAudioFileCAFType,
                     encoding: .pcm(bigEndian: false, allowsFloat: true), supportsTags: true))
         }
+        // Ogg has no named constant in Core Audio's headers; its type code is "Oggf". Converter
+        // writes the Ogg file itself (`OggOpusWriter`), so only the Opus encoder is needed.
+        let ogg = AudioFileTypeID(0x4F67_6766)
+        if let type = UTType("org.xiph.ogg-audio"), hasEncoder(for: kAudioFormatOpus) {
+            targets.append(
+                AudioTarget(
+                    format: AudioFormats.oggOpus, type: type, fileType: ogg, encoding: .opus, supportsTags: false))
+        }
         return targets
     }()
+
+    /// Whether this Mac has an encoder for `codec`.
+    private static func hasEncoder(for codec: AudioFormatID) -> Bool {
+        var size: UInt32 = 0
+        guard AudioFormatGetPropertyInfo(kAudioFormatProperty_EncodeFormatIDs, 0, nil, &size) == noErr else {
+            return false
+        }
+        var codecs = [AudioFormatID](repeating: 0, count: Int(size) / MemoryLayout<AudioFormatID>.size)
+        guard AudioFormatGetProperty(kAudioFormatProperty_EncodeFormatIDs, 0, nil, &size, &codecs) == noErr else {
+            return false
+        }
+        return codecs.contains(codec)
+    }
 
     static func target(for format: OutputFormat) -> AudioTarget? {
         all.first { $0.format == format }

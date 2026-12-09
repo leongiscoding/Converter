@@ -38,6 +38,10 @@ public struct AudioConverter: Converter {
                 fileName: input.url.lastPathComponent, format: format.displayName)
         }
         let source = try AudioSource(url: input.url)
-        try AudioWriter.convert(source, to: target, options: options, destination: destination, progress: progress)
+        if target.encoding == .opus {
+            try OggOpusWriter.convert(source, options: options, destination: destination, progress: progress)
+        } else {
+            try AudioWriter.convert(source, to: target, options: options, destination: destination, progress: progress)
+        }
     }
 }

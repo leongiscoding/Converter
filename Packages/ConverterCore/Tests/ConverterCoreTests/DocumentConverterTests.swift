@@ -18,8 +18,8 @@ struct DocumentConverterTests {
         let formats = DocumentConverter().outputFormats(for: notes)
         #expect(
             formats == [
-                DocumentFormats.plainText, DocumentFormats.html, DocumentFormats.docx, DocumentFormats.odt,
-                DocumentFormats.pdf,
+                DocumentFormats.plainText, DocumentFormats.html, DocumentFormats.markdown, DocumentFormats.docx,
+                DocumentFormats.odt, DocumentFormats.pdf,
             ])
     }
 

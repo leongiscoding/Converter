@@ -59,6 +59,12 @@ targets:
               - org.openxmlformats.wordprocessingml.document
               - com.microsoft.word.doc
               - org.oasis-open.opendocument.text
+          # SRT has no type macOS knows, so it's matched by its extension.
+          - CFBundleTypeName: Subtitles
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions:
+              - srt
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.leongiscoding.converter

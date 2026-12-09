@@ -8,6 +8,8 @@ enum DocumentWriter {
         let data: Data
         if kind.documentType == .plain {
             data = Data(text.string.utf8)  // Plain text is always written as UTF-8.
+        } else if kind.documentType == .markdown {
+            data = Data(Markdown.write(text).utf8)
         } else {
             var attributes: [NSAttributedString.DocumentAttributeKey: Any] = [.documentType: kind.documentType]
             if kind.documentType == .html {
@@ -21,7 +23,16 @@ enum DocumentWriter {
                 attributes[.rightMargin] = page.right
             }
             do {
-                data = try text.data(from: NSRange(location: 0, length: text.length), documentAttributes: attributes)
+                if kind.documentType == .officeOpenXML {
+                    // Apple's Word writer leaves pictures out, so they are put back afterwards.
+                    let (text, pictures) = WordPictures.takeOut(of: text)
+                    let written = try text.data(
+                        from: NSRange(location: 0, length: text.length), documentAttributes: attributes)
+                    data = pictures.isEmpty ? written : try WordPictures.putBack(pictures, into: written)
+                } else {
+                    data = try text.data(
+                        from: NSRange(location: 0, length: text.length), documentAttributes: attributes)
+                }
             } catch {
                 throw ConversionError.encoderFailed(error.localizedDescription)
             }

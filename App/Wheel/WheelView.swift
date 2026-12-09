@@ -201,6 +201,8 @@ struct SliceLabel: View {
             case .audio: return "waveform"
             case .document: return "doc.text"
             case .pdf: return "doc.richtext"
+            case .subtitles: return "captions.bubble"
+            case .table: return "tablecells"
             }
         }
     }

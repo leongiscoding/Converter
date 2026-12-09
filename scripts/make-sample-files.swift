@@ -122,6 +122,69 @@ for (name, type) in [
 }
 try Data(words.string.utf8).write(to: file("document.txt"))
 
+// MARK: - Markdown, subtitles and tables
+
+try Data(
+    """
+    # Converter sample notes
+
+    Some **bold**, some *italic*, some `code` and a [link](https://example.com).
+
+    - First bullet
+    - Second bullet
+      - A bullet inside it
+
+    1. Step one
+    2. Step two
+
+    ```
+    let answer = 42
+    ```
+
+    """.utf8
+).write(to: file("notes.md"))
+
+/// Three cues, 2 seconds apart: the second over two lines with italics, the third past an hour.
+try Data(
+    """
+    1
+    00:00:01,000 --> 00:00:03,000
+    First line of dialogue
+
+    2
+    00:00:04,500 --> 00:00:06,000
+    <i>Second</i>, over
+    two lines
+
+    3
+    01:00:00,000 --> 01:00:02,250
+    Past the first hour & still right
+
+    """.utf8
+).write(to: file("subtitles.srt"))
+try Data(
+    """
+    WEBVTT
+
+    00:00:01.000 --> 00:00:03.000 align:start
+    First line of dialogue
+
+    00:00:04.500 --> 00:00:06.000
+    <i>Second</i>, over
+    two lines
+
+    01:00:00.000 --> 01:00:02.250
+    Past the first hour &amp; still right
+
+    """.utf8
+).write(to: file("subtitles.vtt"))
+
+/// Fields with a comma, quotes, a line break and accents: each must stay in its own cell.
+try Data(
+    "Item,Note,Price\r\n\"Coffee, large\",\"Said \"\"hot\"\"\",3.50\r\n\"Two\nlines\",Café,4\r\n".utf8
+).write(to: file("table.csv"))
+try Data("Item\tNote\tPrice\r\nTea\tGreen, hot\t2.80\r\nCake\t写字\t5\r\n".utf8).write(to: file("table.tsv"))
+
 // MARK: - PDF
 
 /// Three Letter-size pages, each saying which page it is.

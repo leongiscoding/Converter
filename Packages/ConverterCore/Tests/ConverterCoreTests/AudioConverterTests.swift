@@ -13,7 +13,8 @@ struct AudioConverterTests {
     private static let lossless = [
         AudioFormats.m4aLossless, AudioFormats.wav, AudioFormats.aiff, AudioFormats.flac, AudioFormats.caf,
     ]
-    private static let everyFormat = [AudioFormats.m4aAAC] + lossless
+    /// Every audio format, in the order offered: Ogg (Opus) comes last.
+    private static let everyFormat = AudioTarget.all.map(\.format)
 
     // MARK: - What's offered
 
@@ -82,7 +83,9 @@ struct AudioConverterTests {
             try AudioFixtures.writeTone(to: source, channels: channels)
             for format in Self.everyFormat where format != AudioFormats.wav {
                 let measured = try AudioFixtures.measure(try await runner.run(InputFile(url: source), to: format))
-                #expect(measured.channels == channels, "\(format.displayName): \(measured)")
+                // Ogg (Opus) holds mono or stereo, so surround sound is mixed down to stereo.
+                let expected = format == AudioFormats.oggOpus ? min(channels, 2) : channels
+                #expect(measured.channels == expected, "\(format.displayName): \(measured)")
                 if channels == 6 && format == AudioFormats.m4aAAC {
                     // AAC keeps the subwoofer channel (LFE) to bass only, so the 440 Hz tone is
                     // filtered out of it. The other five must still carry the tone.

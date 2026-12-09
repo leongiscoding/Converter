@@ -13,8 +13,8 @@ import Testing
 @Suite(.timeLimit(.minutes(2)))
 struct DocumentMatrixTests {
     /// Input formats, by file extension. Plain text has no styling, so bold isn't checked for it.
-    private static let inputs = ["txt", "rtf", "html", "docx", "doc", "odt"]
-    private static let styled: Set<String> = ["rtf", "html", "docx", "odt"]
+    private static let inputs = ["txt", "md", "rtf", "html", "docx", "doc", "odt"]
+    private static let styled: Set<String> = ["md", "rtf", "html", "docx", "odt"]
 
     @Test func convertsEveryDocumentFormatToEveryOther() async throws {
         let runner = JobRunner(registry: .standard)
@@ -87,6 +87,9 @@ struct DocumentMatrixTests {
                     if output == DocumentFormats.plainText {
                         let words = DocumentFixtures.words(try String(contentsOf: result, encoding: .utf8))
                         passed = words == "First page Second page"
+                    } else if output.family == .document {
+                        let words = DocumentFixtures.words(try await DocumentFixtures.read(result).string)
+                        passed = words == "First page Second page"
                     } else {
                         let pages = try fileNames(in: result)
                         let ext = output.fileExtension
@@ -131,8 +134,8 @@ struct DocumentMatrixTests {
             "",
             "## PDF",
             "",
-            "A two-page PDF. Text must hold both pages' words; images must be one file per page,",
-            "in a folder.",
+            "A two-page PDF. Text, Word, RTF and Markdown must hold both pages' words; images must",
+            "be one file per page, in a folder.",
             "",
             "| From \\ To | " + pdfRow.map(\.0).joined(separator: " | ") + " |",
             "|---|" + String(repeating: "---|", count: pdfRow.count),

@@ -21,8 +21,8 @@ struct ZipReader {
     private let data: Data
     private var entries: [String: Entry] = [:]
 
-    /// The names of the files in the archive.
-    var names: [String] { Array(entries.keys) }
+    /// The names of the files in the archive, in the archive's order.
+    private(set) var names: [String] = []
 
     init(data: Data) throws {
         self.data = data
@@ -49,6 +49,7 @@ struct ZipReader {
             else { throw ZipError.damaged }
             let nameBytes = data[data.startIndex + offset + 46..<data.startIndex + offset + 46 + Int(nameLength)]
             let name = String(decoding: nameBytes, as: UTF8.self)
+            if entries[name] == nil { names.append(name) }
             entries[name] = Entry(
                 method: method, compressedSize: Int(compressedSize), size: Int(size), headerOffset: Int(headerOffset))
             offset += 46 + Int(nameLength) + Int(extraLength) + Int(commentLength)

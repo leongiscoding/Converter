@@ -8,15 +8,23 @@ macOS Version 26.7.3 (Build 25G342)
 
 ✓ converts correctly · ✗ fails · – same format, not offered
 
-| From \ To | JPEG | PNG | HEIC | AVIF | TIFF | GIF | BMP | PDF |
-|---|---|---|---|---|---|---|---|---|
-| JPEG | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| PNG | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| HEIC | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ |
-| AVIF | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ |
-| TIFF | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ |
-| GIF | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ |
-| BMP | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ |
+| From \ To | JPEG | PNG | HEIC | AVIF | TIFF | GIF | BMP | PDF | JPEG 2000 | PSD | TGA | ICO (icon) | ICNS (Mac icon) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| JPEG | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| PNG | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| HEIC | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| AVIF | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| TIFF | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GIF | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| BMP | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| JPEG 2000 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ |
+| PSD | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ |
+| TGA | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+
+Icons only come in square, set sizes. ICO and ICNS results must hold the largest icon
+size up to 64 pixels, with the pattern across its middle half and see-through bands
+above and below. ICO and ICNS input is checked in `MoreFormatsTests`, because an icon
+can't hold the 64×32 pattern.
 
 Also read but not tested here: WebP, and other formats macOS can open but not write,
 so no test file can be made.

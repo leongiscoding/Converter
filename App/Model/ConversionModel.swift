@@ -369,6 +369,8 @@ extension FileFamily {
             case .audio: ("audio file", "audio files")
             case .document: ("document", "documents")
             case .pdf: ("PDF", "PDFs")
+            case .subtitles: ("subtitle file", "subtitle files")
+            case .table: ("table", "tables")
             }
         return "\(count) \(count == 1 ? one : many)"
     }
@@ -381,6 +383,8 @@ extension FileFamily {
         case .audio: "Audio"
         case .document: "Documents"
         case .pdf: "PDF"
+        case .subtitles: "Subtitles"
+        case .table: "Tables"
         }
     }
 }

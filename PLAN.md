@@ -40,19 +40,20 @@ A convert-only file converter for macOS, written from scratch in Swift.
 
 | Family | Reads | Writes |
 |---|---|---|
-| Images | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, WebP | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, PDF, one PDF from several images |
+| Images | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, WebP, JPEG 2000, PSD, TGA, ICO, ICNS | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, PDF, one PDF from several images, JPEG 2000, PSD, TGA, ICO, ICNS |
 | Video | MP4, MOV, M4V | MP4 (H.264), MP4 (HEVC), MOV, M4V, GIF, still frame (JPEG or PNG) |
 | Audio from video | MP4, MOV, M4V | M4A, WAV, AIFF, FLAC |
-| Audio | M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 (read only) | M4A (AAC), M4A (lossless), WAV, AIFF, FLAC, CAF; tags kept in M4A and CAF |
-| Documents | TXT, RTF, HTML, DOCX, DOC, ODT | TXT, RTF, HTML, DOCX, ODT, PDF |
-| PDFs | PDF | TXT, and PNG, JPEG, HEIC or TIFF per page (a folder of pages for PDFs over one page) |
+| Audio | M4A, AAC, WAV, AIFF, FLAC, CAF, Ogg (Opus), MP3 (read only) | M4A (AAC), M4A (lossless), WAV, AIFF, FLAC, CAF, Ogg (Opus); tags kept in M4A and CAF |
+| Documents | TXT, Markdown, RTF, HTML, DOCX, DOC, ODT | TXT, Markdown, RTF, HTML, DOCX, ODT, PDF |
+| PDFs | PDF | TXT, Word (DOCX), RTF, Markdown, and PNG, JPEG, HEIC or TIFF per page (a folder of pages for PDFs over one page) |
+| Subtitles | SRT, WebVTT | SRT, WebVTT, plain text (the words only) |
+| Tables | CSV, TSV | CSV, TSV |
 
 The exact list is confirmed at run time: the app asks macOS which formats it can
 write and only offers those.
 
-Phase 8 adds: subtitles (SRT, VTT, plain text), tables (CSV, TSV), Markdown in and out, more
-image outputs (JPEG 2000, ICO, ICNS, PSD, TGA), Ogg Opus audio output, and PDF to Word, RTF or
-Markdown.
+Phase 8 (done on 2026-12-09) added subtitles, tables, Markdown, the five image outputs, Ogg
+(Opus) and PDF to Word, RTF or Markdown.
 
 ## 3. Architecture
 
@@ -428,6 +429,44 @@ change.
 **Done when:** every new pair passes in the reports, `make check` passes, and the app has no new
 dependencies.
 
+**Status:** done on 2026-12-09. Every new pair passes; see `subtitle-matrix.md`,
+`table-matrix.md` and the new rows and columns in the other reports. What happened on the way:
+
+- **Subtitles:** SRT has no type of its own in macOS, so it's recognised by its extension (and
+  registered with the app by extension). WebVTT voices, classes, positions, notes and styles keep
+  their words but lose the tags going to SRT.
+- **Tables:** CSV files that use semicolons, as Excel does where the comma is the decimal mark,
+  are recognised by their first line. Results end rows with CR LF, as RFC 4180 asks.
+- **Markdown:** read with Foundation's parser, then given a look (headings, emphasis, lists,
+  code, links, quotes). Written by reading the look back: bigger text becomes a heading, a
+  fixed-width paragraph a code block, and so on.
+- **Images:** ImageIO only writes icons in set square sizes, so ICO and ICNS results hold every
+  standard size up to the image's own, with the picture centred on a see-through square. The new
+  formats come after PDF in the list, so the wheel's first ring keeps the everyday ones and the
+  new ones sit under More.
+- **Ogg (Opus):** the probe found that Core Audio has an Opus encoder but its Ogg file writer
+  fails (error 'pck?'), through every API. So Converter writes the Ogg container itself, around
+  Apple's encoder (decision 9). macOS reads the result back. Surround sound is mixed down to
+  stereo, the only layout Opus's basic channel mode holds.
+- **PDF to Word, RTF or Markdown:** PDFKit gives each line with its fonts; lines are joined back
+  into paragraphs using the gaps between lines, the line lengths, text-size changes and list
+  markers, and hyphenated words are rejoined.
+- **Signatures and pictures in PDFs (after the user's test):** a signature that Preview has
+  flattened into the page is drawn with curves, not stored as text or as an image, so PDF to Word
+  left it out. Each page is now drawn, its text painted over, and the ink left (signatures,
+  logos, photos, drawings) is cut out and put between the paragraphs where it was. Long straight
+  lines (table borders, lines under headings) are left out. Markdown can't hold pictures, so it
+  leaves them out.
+- **Pictures in Word files:** Apple's Word writer leaves every picture out, so until now any
+  conversion to Word lost its pictures. Converter now puts them back itself: each picture is
+  swapped for a placeholder word before Apple writes the file, then the file is opened (with
+  the zip reader and a new zip writer) and each placeholder becomes a Word picture. Checked in
+  Microsoft Word. Apple's own reader ignores pictures in Word files, so reading a Word file still
+  drops them.
+- **Found on the way:** Apple's Word writer doesn't save links at all, so any conversion to Word
+  loses them (known limit). A video test helper could hang the whole test run when AVFoundation
+  missed telling a track it was ready; it now nudges the track, and gives up after a minute.
+
 ### Phase 9: Hardening
 
 **Goal:** it behaves well on bad input and large files.
@@ -498,6 +537,7 @@ Agreed on 2026-12-08.
 | 6 | **Complex Word layouts.** | Agreed on 2026-12-08: accept the text system's limits rather than bundle an office suite, and show a layout notice for Word and OpenDocument files (Phase 6). |
 | 7 | **More formats, still no third-party code.** | Agreed on 2026-12-08 after comparing with Tangerine: keep rule 4, and add the formats Apple's frameworks can handle as Phase 8, after the app. MP3 and WebP output, MKV, WebM, WMV, WMA, Pages and PowerPoint stay out, because they would need third-party code. |
 | 8 | **Signing.** | Agreed on 2026-12-08: an ad-hoc signed DMG for now, since there's no Apple Developer Program membership. Other Macs need Open Anyway on first launch. The DMG script already supports Developer ID signing and notarization for later. |
+| 9 | **Ogg (Opus) without Apple's Ogg writer.** | Made on 2026-12-09 during Phase 8: Core Audio's Ogg writer fails, so Converter writes the Ogg container itself (`OggOpusWriter`, following RFC 7845) around Apple's Opus encoder. It's Converter's own code, so rule 4 holds. |
 
 ## 7. Known limits
 
@@ -511,6 +551,16 @@ Agreed on 2026-12-08.
 - A Word file whose font isn't installed (such as Calibri on a Mac without Microsoft Office) uses
   a stand-in sized to match line lengths, so a line can still break one word earlier or later.
 - Plain RTF can't hold pictures, so they are dropped when converting to RTF.
+- Converting to Word (DOCX) loses links: Apple's Word writer doesn't save them. RTF, HTML,
+  Markdown and PDF keep them.
+- PDF to Word, RTF or Markdown keeps the words, fonts and paragraphs, not the page layout:
+  columns and tables become plain paragraphs in reading order. Pictures, signatures included,
+  come across in Word between the paragraphs where they were; RTF and Markdown can't hold them.
+- Reading a Word file drops its pictures: Apple's Word reader ignores them. (Writing Word files
+  keeps pictures, which Converter adds itself.)
+- Markdown can't hold colours, fonts or exact sizes, so they are dropped when converting to it.
+- Ogg (Opus) results are mono or stereo; surround sound is mixed down.
+- ICO and ICNS results are square: other shapes are centred with see-through edges.
 - Scanned PDFs have no text to copy; reading text from images is out of scope.
 - SVG input is not planned. macOS has no public API for rendering it reliably.
 - DRM-protected media cannot be converted.

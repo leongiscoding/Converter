@@ -33,6 +33,9 @@ enum DocumentFixtures {
         case "txt":
             try Data(sample.string.utf8).write(to: url)
             return url
+        case "md":
+            try Data("Hello **world**\n\nSecond paragraph café 写字\n".utf8).write(to: url)
+            return url
         case "rtf": documentType = .rtf
         case "html": documentType = .html
         case "docx": documentType = .officeOpenXML

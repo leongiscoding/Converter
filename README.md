@@ -50,11 +50,13 @@ Requires **macOS 14 or later on Apple silicon** (M1 or newer).
 
 | From | To |
 |---|---|
-| Images: JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, WebP | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, PDF, or one PDF from several images |
-| Documents: TXT, RTF, HTML, Word (DOCX, DOC), OpenDocument (ODT) | TXT, RTF, HTML, DOCX, ODT, PDF |
-| PDF | Text, or PNG, JPEG, HEIC or TIFF images of its pages |
-| Audio: M4A, AAC, WAV, AIFF, FLAC, CAF, MP3 | M4A (AAC or Lossless), WAV, AIFF, FLAC, CAF |
+| Images: JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, WebP, JPEG 2000, PSD, TGA, ICO, ICNS | JPEG, PNG, HEIC, AVIF, TIFF, GIF, BMP, PDF, or one PDF from several images; JPEG 2000, PSD, TGA, and ICO or ICNS icons |
+| Documents: TXT, Markdown, RTF, HTML, Word (DOCX, DOC), OpenDocument (ODT) | TXT, Markdown, RTF, HTML, DOCX, ODT, PDF |
+| PDF | Text, Word (DOCX), RTF or Markdown, or PNG, JPEG, HEIC or TIFF images of its pages |
+| Audio: M4A, AAC, WAV, AIFF, FLAC, CAF, Ogg (Opus), MP3 | M4A (AAC or Lossless), WAV, AIFF, FLAC, CAF, Ogg (Opus) |
 | Video: MP4, MOV, M4V | MP4 (H.264 or HEVC), MOV, M4V, animated GIF, a still frame, or the sound alone |
+| Subtitles: SRT, WebVTT | SRT, WebVTT, or plain text with only the words |
+| Tables: CSV, TSV | CSV, TSV |
 
 Each conversion is tested with files made by the tests; see [docs/reports](docs/reports). Before a
 release, the app is also checked by hand with
@@ -65,8 +67,10 @@ Limits worth knowing: MP3, WebP, WebM and MKV can't be written, because macOS ha
 them. Word files keep their page size, margins, tab stops, list indents, heading lines and links in
 PDF, but complex layouts (columns, headers, footnotes, text boxes) may be simplified, and the app
 says so. If a Word file's font isn't installed (such as Calibri without Microsoft Office), a
-similar font sized to match is used instead.
-Scanned PDFs have no text to copy.
+similar font sized to match is used instead. Converting to Word loses links, because Apple's Word
+writer doesn't save them. A PDF turned into Word, RTF or Markdown keeps its words, fonts and
+paragraphs, but not its page layout; in Word, its pictures and signatures come along too. Icons are square, so other shapes get see-through edges, and
+Ogg (Opus) mixes surround sound down to stereo. Scanned PDFs have no text to copy.
 
 ## Uninstall
 

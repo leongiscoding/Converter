@@ -102,7 +102,11 @@ final class ConversionModel {
             let convertible =
                 !runner.registry.outputFormats(for: input).isEmpty
                 || !runner.registry.combinedFormats(for: [input, input]).isEmpty
-            let problem = convertible ? nil : "This kind of file can't be converted."
+            let problem =
+                convertible
+                ? nil
+                : InputFile.isCopyProtectedType(url)
+                    ? InputFile.copyProtectedReason : "This kind of file can't be converted."
             return Item(url: url, input: input, problem: problem, typeName: typeName, size: size)
         } catch {
             return Item(url: url, input: nil, problem: error.localizedDescription, typeName: typeName, size: size)

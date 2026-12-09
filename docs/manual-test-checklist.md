@@ -163,6 +163,10 @@ Convert `countdown-with-sound.mp4` to each format and play the results.
       menu) stops it completely.
 - [ ] Settings › **Launch Converter at login**, then log out and in: the menu bar icon is back.
 - [ ] Turn off Wi-Fi and repeat a few conversions: everything still works (nothing goes online).
+- [ ] A USB stick or SD card: copy `pattern.png` and `pages.pdf` onto it and convert them there.
+      The results appear on the stick, and nothing else does.
+- [ ] A file in iCloud Drive that shows a cloud icon (not downloaded): the window explains it
+      must be downloaded first. After Download Now, it converts.
 
 ## When you're done
 

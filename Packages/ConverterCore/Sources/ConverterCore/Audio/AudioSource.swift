@@ -62,6 +62,9 @@ final class AudioSource: AudioSamples {
     init(url: URL) throws {
         var opened: ExtAudioFileRef?
         guard ExtAudioFileOpenURL(url as CFURL, &opened) == noErr, let opened else {
+            if InputFile.isCopyProtectedType(url) {
+                throw ConversionError.unsupportedInput(url, reason: InputFile.copyProtectedReason)
+            }
             throw ConversionError.unreadableFile(url, reason: "It isn't audio, or it's damaged.")
         }
         var format = AudioStreamBasicDescription()

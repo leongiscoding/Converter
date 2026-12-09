@@ -93,9 +93,13 @@ public struct JobRunner: Sendable {
             try Task.checkCancellation()
         } catch is CancellationError {
             throw ConversionError.cancelled
-        } catch let error as ConversionError {
-            throw error
         } catch {
+            // Whatever the converter reported, a full disk is the real reason. It's checked
+            // before the staging folder is removed, while the partial result still takes space.
+            if Self.isFull(staging) {
+                throw ConversionError.destinationNotWritable(folder, reason: Self.diskFullReason)
+            }
+            if let error = error as? ConversionError { throw error }
             throw ConversionError.encoderFailed(error.localizedDescription)
         }
 
@@ -128,14 +132,32 @@ public struct JobRunner: Sendable {
     }
 
     /// A new empty folder on the same disk as `folder`, so the finished result can be moved
-    /// into place instantly instead of copied.
+    /// into place instantly instead of copied. Some disks, such as network shares and some USB
+    /// drives, can't hold one; then the Mac's own temporary folder is used, and the result is
+    /// copied across at the end.
     private func makeStagingFolder(near folder: URL) throws -> URL {
+        if let nearby = try? FileManager.default.url(
+            for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true)
+        {
+            return nearby
+        }
+        let fallback = FileManager.default.temporaryDirectory.appending(
+            path: "Converter-\(UUID().uuidString)", directoryHint: .isDirectory)
         do {
-            return try FileManager.default.url(
-                for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true)
+            try FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+            return fallback
         } catch {
             throw ConversionError.destinationNotWritable(folder, reason: error.localizedDescription)
         }
+    }
+
+    static let diskFullReason = "The disk is full. Make some space and try again."
+
+    /// Whether the disk holding `url` has (almost) no space left.
+    static func isFull(_ url: URL) -> Bool {
+        guard let available = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity
+        else { return false }
+        return available < 1_048_576
     }
 
     /// Moves `staged` into `folder` under the first free name, never replacing a file.
@@ -186,9 +208,11 @@ public struct JobRunner: Sendable {
             return false
         } catch {
             // The copy started and failed part-way: remove the partial file it left.
+            let folder = destination.deletingLastPathComponent()
+            let full = (error as? CocoaError)?.code == .fileWriteOutOfSpace || Self.isFull(folder)
             try? FileManager.default.removeItem(at: destination)
             throw ConversionError.destinationNotWritable(
-                destination.deletingLastPathComponent(), reason: error.localizedDescription)
+                folder, reason: full ? Self.diskFullReason : error.localizedDescription)
         }
     }
 }

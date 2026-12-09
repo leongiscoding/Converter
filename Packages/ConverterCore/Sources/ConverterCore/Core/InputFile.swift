@@ -27,8 +27,36 @@ public struct InputFile: Hashable, Sendable {
         guard FileManager.default.isReadableFile(atPath: path) else {
             throw ConversionError.unreadableFile(url, reason: "You don't have permission to read it.")
         }
-        let values = try? url.resourceValues(forKeys: [.contentTypeKey])
+        let values = try? url.resourceValues(forKeys: [
+            .contentTypeKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
+        ])
+        if let problem = Self.cloudProblem(
+            inCloud: values?.isUbiquitousItem ?? false, status: values?.ubiquitousItemDownloadingStatus)
+        {
+            throw ConversionError.unsupportedInput(url, reason: problem)
+        }
         self.init(url: url, contentType: values?.contentType ?? .data)
+    }
+
+    /// Why a file in iCloud Drive can't be converted yet, or `nil` if it can. A file that's only
+    /// in iCloud has nothing on this Mac to read; reading it would wait on a download, which
+    /// never finishes offline.
+    static func cloudProblem(inCloud: Bool, status: URLUbiquitousItemDownloadingStatus?) -> String? {
+        guard inCloud, status == .notDownloaded else { return nil }
+        return "It's in iCloud Drive but not on this Mac yet. In Finder, Control-click it and choose "
+            + "Download Now, then try again."
+    }
+
+    /// The message for music and films bought with copy protection (DRM).
+    public static let copyProtectedReason = "It's copy-protected (DRM), so it can't be converted."
+
+    /// Whether `url`'s extension names a copy-protected type, such as songs bought from the
+    /// iTunes Store before 2009 (.m4p).
+    public static func isCopyProtectedType(_ url: URL) -> Bool {
+        guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        return ["com.apple.protected-mpeg-4-audio", "com.apple.protected-mpeg-4-video"].contains {
+            UTType($0).map(type.conforms(to:)) ?? false
+        }
     }
 
     /// Creates an input without touching the disk. Used by tests and by callers that already

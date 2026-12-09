@@ -70,7 +70,9 @@ says so. If a Word file's font isn't installed (such as Calibri without Microsof
 similar font sized to match is used instead. Converting to Word loses links, because Apple's Word
 writer doesn't save them. A PDF turned into Word, RTF or Markdown keeps its words, fonts and
 paragraphs, but not its page layout; in Word, its pictures and signatures come along too. Icons are square, so other shapes get see-through edges, and
-Ogg (Opus) mixes surround sound down to stereo. Scanned PDFs have no text to copy.
+Ogg (Opus) mixes surround sound down to stereo. Scanned PDFs have no text to copy. Copy-protected
+(DRM) music and films can't be converted, very large images (200 to 1,000 megapixels, depending on
+the Mac's memory) are refused, and files in iCloud Drive need downloading first.
 
 ## Uninstall
 

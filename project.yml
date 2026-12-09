@@ -74,6 +74,11 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         # Not sandboxed, so results can be saved next to the original (PLAN.md, decision 1).
         ENABLE_APP_SANDBOX: NO
+      configs:
+        # Xcode otherwise gives every build the debugging entitlement (get-task-allow), which
+        # lets other programs attach to the app. Only Debug builds need it.
+        Release:
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
   ConverterTests:
     type: bundle.unit-test
     platform: macOS

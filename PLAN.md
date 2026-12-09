@@ -481,6 +481,45 @@ dependencies.
 **Done when:** every case above produces a correct result or a clear error, and never a crash
 or a partial file.
 
+**Status:** done on 2026-12-09. What was found and done, item by item:
+
+- **Large files, measured** (peak memory of the whole conversion):
+  - Video to video: about 8 MB, the same for a 10-second and a 3-minute 720p clip, so length
+    doesn't matter and a 4 GB video is fine. AVFoundation streams the frames.
+  - Video to animated GIF: grows with length up to the 600-frame cap, then stops: about 0.5 GB
+    at most.
+  - Images: about 7.5 bytes a pixel, so a 200-megapixel photo takes 1.5 GB. ImageIO needs the
+    whole picture in memory, even when copying straight from the file, so image memory can't be
+    flat. Instead, images over a limit are refused with a clear message before anything is
+    decoded: a quarter of this Mac's memory at 8 bytes a pixel, at least 200 and at most 1,000
+    megapixels (805 on a 24 GB Mac). ImageIO itself refuses impossible sizes in a file's header.
+  - Audio and PDFs were already read a chunk or a page at a time.
+- **Bad input:** a new test sends every kind of file Converter reads (21 kinds) through its
+  conversions empty, cut in half, as random bytes, and as another kind of file with this kind's
+  extension: 84 cases. Each ends in a result or a clear error, never leaves a file behind, and
+  never changes the original. Text formats turn anything into text, an image with the wrong
+  extension still opens, and cut-off audio and subtitles keep the part that's there.
+- **Copy-protected media (DRM):** protected videos and .m4p songs get "It's copy-protected
+  (DRM), so it can't be converted." instead of "damaged".
+- **Destinations:** tested on real FAT and exFAT disks (small disk images mounted for the
+  test), with single results and folders of results. A full disk gives "The disk is full. Make
+  some space and try again." and leaves nothing behind. Disks that can't hold Converter's
+  private working folder (some network shares and USB drives) now fall back to the Mac's own
+  temporary folder, and the result is copied across. A file in iCloud Drive that isn't on this
+  Mac yet is explained ("choose Download Now") instead of waiting on a download that never
+  finishes offline. Read-only folders were already refused.
+- **Concurrency:** the app runs at most two conversions at once (since Phase 6); a test now
+  checks it with eight files.
+- **Offline check:** an app test lists everything the app's program files ask the system for
+  and fails on any networking function or class, or on linking Network, WebKit or CFNetwork. It
+  was checked against a small program that does use `URLSession`, which it catches.
+- **Signing:** found that Xcode gave every build, Release included, the debugging entitlement
+  (`get-task-allow`), which lets other programs attach to the app; the v0.1.0 and v0.1.1 DMGs
+  have it. Release builds no longer get it, and `make dmg` now refuses an app with any
+  entitlement or without the hardened runtime.
+- **Not tested here:** real network shares (the fallback covers them) and real copy-protected
+  files (none can be made).
+
 ### Phase 10: Packaging
 
 **Partly done early, on 2026-12-08:** the app icon and the DMG, at the user's request.
@@ -564,3 +603,6 @@ Agreed on 2026-12-08.
 - Scanned PDFs have no text to copy; reading text from images is out of scope.
 - SVG input is not planned. macOS has no public API for rendering it reliably.
 - DRM-protected media cannot be converted.
+- Images larger than about a quarter of the Mac's memory allows (200 to 1,000 megapixels,
+  depending on the Mac) are refused, because ImageIO needs the whole picture in memory.
+- Files in iCloud Drive must be downloaded to the Mac before converting.

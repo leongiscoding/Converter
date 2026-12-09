@@ -75,6 +75,9 @@ public struct VideoConverter: Converter {
 
     /// The video track of `asset`, refusing files that aren't playable videos.
     static func openVideo(_ asset: AVAsset, url: URL) async throws -> AVAssetTrack {
+        if (try? await asset.load(.hasProtectedContent)) == true || InputFile.isCopyProtectedType(url) {
+            throw ConversionError.unsupportedInput(url, reason: InputFile.copyProtectedReason)
+        }
         let readable = (try? await asset.load(.isReadable)) ?? false
         guard readable, let track = try? await asset.loadTracks(withMediaType: .video).first else {
             throw ConversionError.unreadableFile(url, reason: "It isn't a video, or it's damaged.")

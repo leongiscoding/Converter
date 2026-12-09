@@ -15,17 +15,39 @@ enum ImageReader {
     }
 
     /// Opens the image at `url`. ImageIO looks at the file's content, not its extension, so a PNG
-    /// named "photo.jpg" still opens, and a damaged or fake image is refused here.
-    static func open(_ url: URL) throws -> ImageFile {
+    /// named "photo.jpg" still opens, and a damaged or fake image is refused here, as is one with
+    /// more than `maximumPixels`.
+    static func open(_ url: URL, maximumPixels: Int = maximumPixels) throws -> ImageFile {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
             CGImageSourceGetType(source) != nil,
-            CGImageSourceGetCount(source) > 0,
-            CGImageSourceGetStatus(source) == .statusComplete
+            CGImageSourceGetCount(source) > 0
         else {
             throw ConversionError.unreadableFile(url, reason: "It isn't an image, or it's damaged.")
         }
-        return ImageFile(url: url, source: source)
+        let file = ImageFile(url: url, source: source)
+        // The size is in the file's header, so it's checked before anything is decoded.
+        let properties = file.properties(at: file.primaryIndex)
+        let width = properties[kCGImagePropertyPixelWidth] as? Int ?? 0
+        let height = properties[kCGImagePropertyPixelHeight] as? Int ?? 0
+        if width * height > maximumPixels {
+            throw ConversionError.unsupportedInput(
+                url,
+                reason: "It's too large to convert on this Mac: \(width) × \(height) pixels. The limit is about "
+                    + "\(maximumPixels / 1_000_000) megapixels.")
+        }
+        guard CGImageSourceGetStatus(source) == .statusComplete else {
+            throw ConversionError.unreadableFile(url, reason: "It isn't an image, or it's damaged.")
+        }
+        return file
+    }
+
+    /// The largest image converted, in pixels. Converting takes about 8 bytes of memory per pixel
+    /// (200 megapixels use 1.5 GB), so the limit keeps a conversion within a quarter of this Mac's
+    /// memory: at least 200 megapixels, at most 1,000.
+    static var maximumPixels: Int {
+        let affordable = Int(ProcessInfo.processInfo.physicalMemory / 4 / 8)
+        return min(max(affordable, 200_000_000), 1_000_000_000)
     }
 }
 

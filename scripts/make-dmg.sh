@@ -51,10 +51,17 @@ if [ -n "$IDENTITY" ]; then
 fi
 codesign --verify --deep --strict "$APP"
 # The app needs no entitlements, and must have the hardened runtime (PLAN.md, Phase 9).
-if codesign -d --entitlements - "$APP" 2>/dev/null | grep -q '\[Key\]'; then
-    die "the app has entitlements it shouldn't: $(codesign -d --entitlements - "$APP" 2>/dev/null | grep '\[Key\]')"
-fi
-codesign -dv "$APP" 2>&1 | grep -q 'flags=.*runtime' || die "the app is missing the hardened runtime"
+# The output is kept first and searched after: piping codesign into `grep -q` can fail under
+# `pipefail` when grep stops reading early.
+ENTITLEMENTS=$(codesign -d --entitlements - "$APP" 2>/dev/null || true)
+case "$ENTITLEMENTS" in
+    *"[Key]"*) die "the app has entitlements it shouldn't: $ENTITLEMENTS" ;;
+esac
+SIGNATURE=$(codesign -dv "$APP" 2>&1)
+case "$SIGNATURE" in
+    *flags=*runtime*) ;;
+    *) die "the app is missing the hardened runtime" ;;
+esac
 
 if [ -n "$PROFILE" ]; then
     step "Notarizing the app with Apple (this can take a few minutes)"

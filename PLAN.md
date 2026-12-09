@@ -531,7 +531,9 @@ or a partial file.
 - **Signing:** found that Xcode gave every build, Release included, the debugging entitlement
   (`get-task-allow`), which lets other programs attach to the app; the v0.1.0 and v0.1.1 DMGs
   have it. Release builds no longer get it, and `make dmg` now refuses an app with any
-  entitlement or without the hardened runtime.
+  entitlement or without the hardened runtime. (Fixed while preparing v0.1.2: the check piped
+  `codesign` into `grep -q`, which can fail under `pipefail`; it now saves the output first,
+  and was checked against the Debug build, which it rejects.)
 - **Not tested here:** real network shares (the fallback covers them) and real copy-protected
   files (none can be made).
 
